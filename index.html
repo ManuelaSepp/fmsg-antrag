@@ -1767,6 +1767,7 @@
     if (config.modus === 'abgleich') {
       const p = config.prefill || {};
       $('seitenTitel').textContent = 'Mitgliedsdaten prüfen';
+      show('kuendigungHinweis', false);
       show('beginnBereich', false);
       setRequired('mitgliedAb', false);
       $('seitenText').textContent = 'Hallo ' + (config.name || '') + ', bitte prüfe deine Angaben, ergänze, was fehlt, und unterschreibe am Ende. Nachweise, die uns schon gültig vorliegen, musst du nicht neu hochladen.';
