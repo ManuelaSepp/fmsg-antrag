@@ -4,6 +4,7 @@
   <base target="_top">
   <title>FMSG Aschheim – Mitgliedschaft</title>
   <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
   <script>window.FMSG_API = "https://script.google.com/macros/s/AKfycbwS7c_ligijGS88LavlnAz4dLym5L_Zdmly7hZXA9cxIZ9Aq3VbatXdVb3CoBZA2fM_cw/exec";</script>
 
   <meta charset="UTF-8">
@@ -871,7 +872,7 @@
   const loadingOverlay = $('loadingOverlay');
   const clientToken = 'FMSG-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
   const LINK_TOKEN = (function () { const t = new URLSearchParams(location.search).get('t') || ''; return /^[a-f0-9]{20,128}$/.test(t) ? t : ''; })();
-  const PAPIER_TOKEN = '';
+  const PAPIER_TOKEN = (function () { const m = location.hash.match(/papier=([a-f0-9-]{20,128})/); if (m) history.replaceState(null, '', location.pathname + location.search); return m ? m[1] : ''; })();
 
   // Serveraufruf: In der Google-App über google.script.run, auf der eigenen
   // Formularseite (window.FMSG_API gesetzt) per fetch ohne Google-Anmeldung.
@@ -883,7 +884,7 @@
       return;
     }
     const anfrage = { aktion: API_AKTION[fn] };
-    if (fn === 'formularStart') anfrage.linkToken = args[0] || '';
+    if (fn === 'formularStart') { anfrage.linkToken = args[0] || ''; anfrage.papierToken = args[1] || ''; }
     else anfrage.daten = args[0];
     fetch(window.FMSG_API, {
       method: 'POST',

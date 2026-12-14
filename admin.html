@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <title>FMSG Aschheim – Verwaltung</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <script>window.FMSG_API = "https://script.google.com/macros/s/AKfycbwS7c_ligijGS88LavlnAz4dLym5L_Zdmly7hZXA9cxIZ9Aq3VbatXdVb3CoBZA2fM_cw/exec";</script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FMSG Aschheim – Verwaltung</title>
+  <style>
+    :root {
+      --blau: #2f6fad; --blau-hell: #eaf2fb; --text: #243247; --grau: #66758a;
+      --rand: #d8e1ec; --hinter: #f4f7fb; --gruen: #1d7a45; --rot: #b3261e; --gelb: #fff6d6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--text); background: var(--hinter); font-size: 15px; }
+    header { background: #fff; border-bottom: 1px solid var(--rand); padding: 12px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    header img { height: 44px; }
+    header h1 { font-size: 18px; margin: 0; flex: 1; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 18px 0; }
+    nav button { border: 1px solid var(--rand); background: #fff; border-radius: 10px 10px 0 0; padding: 10px 16px; font-weight: 700; color: var(--grau); cursor: pointer; }
+    nav button.aktiv { background: var(--blau); color: #fff; border-color: var(--blau); }
+    main { padding: 0 18px 30px; }
+    .karte { background: #fff; border: 1px solid var(--rand); border-radius: 0 12px 12px 12px; padding: 18px; }
+    .zeile { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .liste { border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; }
+    .eintrag { display: flex; gap: 12px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--rand); cursor: pointer; background: #fff; }
+    .eintrag:last-child { border-bottom: 0; }
+    .eintrag:hover { background: var(--blau-hell); }
+    .eintrag .haupt { flex: 1; }
+    .eintrag .neben { color: var(--grau); font-size: 13px; }
+    .chip { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--blau-hell); color: var(--blau); white-space: nowrap; }
+    .chip.rot { background: #fde8e6; color: var(--rot); }
+    .chip.gelb { background: var(--gelb); color: #7a5b00; }
+    .chip.gruen { background: #e5f4ea; color: var(--gruen); }
+    button.b { border: 0; border-radius: 9px; padding: 9px 14px; font-weight: 700; cursor: pointer; background: var(--blau); color: #fff; }
+    button.b.grau { background: #eef2f7; color: #34455c; }
+    button.b.rot { background: var(--rot); }
+    button.b.gruen { background: var(--gruen); }
+    button.b:disabled { opacity: .5; cursor: default; }
+    input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid #cfd9e6; border-radius: 8px; background: #fff; color: var(--text); }
+    textarea { width: 100%; min-height: 90px; }
+    label { font-size: 13px; color: var(--grau); display: block; margin-bottom: 3px; }
+    .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .raster input, .raster select { width: 100%; }
+    table.info { border-collapse: collapse; width: 100%; }
+    table.info td { padding: 7px 8px; border-bottom: 1px solid var(--rand); vertical-align: top; }
+    table.info td:first-child { color: var(--grau); width: 34%; }
+    h2 { font-size: 17px; margin: 22px 0 10px; }
+    h2:first-child { margin-top: 0; }
+    .leer { color: var(--grau); padding: 14px; }
+    .meldung { padding: 10px 14px; border-radius: 9px; margin-bottom: 12px; display: none; }
+    .meldung.ok { display: block; background: #e5f4ea; color: var(--gruen); }
+    .meldung.fehler { display: block; background: #fde8e6; color: var(--rot); }
+    .hidden { display: none !important; }
+    .login { max-width: 380px; margin: 60px auto; background: #fff; border: 1px solid var(--rand); border-radius: 14px; padding: 24px; }
+    .login input { width: 100%; margin: 10px 0 14px; }
+    .zurueck { margin-bottom: 14px; }
+    .box { border: 1px solid var(--rand); border-radius: 10px; padding: 14px; margin-top: 12px; background: #fbfcfe; }
+    a { color: var(--blau); }
+    .laden { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; font-weight: 700; z-index: 10; }
+    .laden.aktiv { display: flex; }
+  </style>
+</head>
+<body>
+
+<div id="loginSeite" class="login">
+  <h1 style="font-size:20px;margin-top:0">FMSG Verwaltung</h1>
+  <label for="pw">Passwort</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <button class="b" id="loginKnopf">Anmelden</button>
+  <div id="loginMeldung" class="meldung"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    
+    <h1>FMSG Verwaltung</h1>
+    <span id="wer" class="neben"></span>
+    <button class="b grau" id="abmelden">Abmelden</button>
+  </header>
+  <nav>
+    <button data-tab="offen" class="aktiv">Offen</button>
+    <button data-tab="eingaenge">Eingänge</button>
+    <button data-tab="mitglieder">Mitglieder</button>
+    <button data-tab="listen">Listen</button>
+  </nav>
+  <main>
+    <div class="karte">
+      <div id="meldung" class="meldung"></div>
+      <div id="inhalt"></div>
+    </div>
+  </main>
+</div>
+
+<div id="laden" class="laden">Bitte warten …</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  let token = '';
+  let tab = 'offen';
+  let mitgliederCache = [];
+
+  const ARTEN = {
+    'Versicherung': 'Versicherungsnachweis',
+    'Kenntnisnachweis': 'Kenntnisnachweis',
+    'EU-Registrierung': 'EU-Registrierung (eID)',
+    'Schülernachweis': 'Schul-/Ausbildungsnachweis',
+    'Dachverband': 'Nachweis Dachverband'
+  };
+
+  /* ---------- Hilfen ---------- */
+  // ISO-Datum (2026-12-14) für die Anzeige als 14.12.2026; anderes bleibt unverändert.
+  function deDatum(v) {
+    const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : v;
+  }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function sicherUrl(u) { return /^https:\/\//.test(String(u || '')) ? String(u) : '#'; }
+  function meldung(text, typ) {
+    const m = $('meldung');
+    m.className = 'meldung ' + (typ || '');
+    m.textContent = text || '';
+    if (text) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function laden(an) { $('laden').classList.toggle('aktiv', !!an); }
+  function fehlerText(e) { return (e && e.message) ? e.message : String(e || 'Unbekannter Fehler'); }
+
+  /* Serveraufruf ohne Ladeanzeige. In der Google-App über google.script.run,
+     auf der eigenen Seite (window.FMSG_API gesetzt) per fetch ohne Google-Anmeldung. */
+  function serverRuf(fn, args) {
+    if (!window.FMSG_API) {
+      return new Promise((ok, nein) => {
+        google.script.run.withSuccessHandler(ok).withFailureHandler(nein)[fn](...args);
+      });
+    }
+    return fetch(window.FMSG_API, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ aktion: 'admin', fn: fn, args: args })
+    })
+      .catch(() => { throw new Error('Keine Verbindung zum Server. Bitte Internetverbindung prüfen.'); })
+      .then(res => res.json())
+      .then(a => { if (a && a.ok) return a.ergebnis; throw new Error((a && a.fehler) || 'Unbekannter Fehler'); });
+  }
+
+  /* Aufruf am Server: gibt ein Promise zurück. */
+  function rufe(fn, ...args) {
+    laden(true);
+    return serverRuf(fn, args).then(r => { laden(false); return r; }, e => {
+      laden(false);
+      if (/Sitzung abgelaufen/.test(fehlerText(e))) abmelden(true);
+      throw e;
+    });
+  }
+  async function versuche(fn) {
+    try { await fn(); } catch (e) { meldung(fehlerText(e), 'fehler'); }
+  }
+
+  function datei64(file) {
+    return new Promise((ok, nein) => {
+      if (!file) return ok(null);
+      if (file.size > 15 * 1024 * 1024) return nein(new Error('Datei ist größer als 15 MB.'));
+      const r = new FileReader();
+      r.onload = () => ok({ name: file.name, mimeType: file.type, data: String(r.result).split(',')[1] });
+      r.onerror = () => nein(new Error('Datei konnte nicht gelesen werden.'));
+      r.readAsDataURL(file);
+    });
+  }
+
+  function herunterladen(name, text) {
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) { /* Fallback: Textfeld unten */ }
+  }
+
+  async function kopieren(text) {
+    try { await navigator.clipboard.writeText(text); meldung('In die Zwischenablage kopiert.', 'ok'); }
+    catch (e) { meldung('Kopieren nicht möglich – bitte den Text markieren und kopieren.', 'fehler'); }
+  }
+
+  /* ---------- Login ---------- */
+  async function anmelden() {
+    const lm = $('loginMeldung');
+    lm.className = 'meldung';
+    try {
+      const r = await rufe('adminLogin', $('pw').value);
+      if (!r || !r.erfolg) { lm.className = 'meldung fehler'; lm.textContent = 'Passwort falsch.'; return; }
+      token = r.token;
+      try { sessionStorage.setItem('fmsgToken', token); } catch (e) { /* ohne Speicher */ }
+      $('pw').value = '';
+      start();
+    } catch (e) {
+      lm.className = 'meldung fehler';
+      lm.textContent = fehlerText(e);
+    }
+  }
+
+  function abmelden(abgelaufen) {
+    if (token && !abgelaufen) serverRuf('adminLogout', [token]).catch(() => {});
+    token = '';
+    try { sessionStorage.removeItem('fmsgToken'); } catch (e) { /* egal */ }
+    $('app').classList.add('hidden');
+    $('loginSeite').classList.remove('hidden');
+    if (abgelaufen) { $('loginMeldung').className = 'meldung fehler'; $('loginMeldung').textContent = 'Sitzung abgelaufen. Bitte neu anmelden.'; }
+  }
+
+  function start() {
+    $('loginSeite').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    zeigeTab('offen');
+  }
+
+  $('loginKnopf').addEventListener('click', anmelden);
+  $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') anmelden(); });
+  $('abmelden').addEventListener('click', () => abmelden(false));
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => zeigeTab(b.dataset.tab)));
+
+  function zeigeTab(t) {
+    tab = t;
+    meldung('');
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktiv', b.dataset.tab === t));
+    if (t === 'offen') return versuche(zeigeOffen);
+    if (t === 'eingaenge') return versuche(() => zeigeEingaenge(false));
+    if (t === 'mitglieder') return versuche(zeigeMitglieder);
+    if (t === 'listen') return zeigeListen();
+  }
+
+  /* ---------- Offen ---------- */
+  let papierUrl = '';
+  async function zeigeOffen() {
+    const r = await rufe('adminUebersicht', token);
+    papierUrl = r.papierUrl;
+    $('wer').textContent = 'Angemeldet: ' + r.name;
+    const farbe = { Eingang: '', Probezeit: 'gruen', Nachweis: 'gelb', Versicherung: 'gelb', SEPA: 'gelb', DMFV: 'rot', Löschen: 'rot' };
+    const hatVersicherung = r.offen.some(o => o.typ === 'Versicherung');
+
+    let html = '<div class="zeile"><span class="chip gruen">' + r.anzahl.mitglieder + ' Mitglieder</span>' +
+      '<span class="chip">' + r.anzahl.probezeit + ' in Probezeit</span>' +
+      '<span class="chip gelb">' + r.anzahl.ausgetreten + ' ausgetreten</span></div>';
+    html += '<h2>Offen (' + r.offen.length + ')</h2>';
+    if (hatVersicherung) {
+      html += '<div class="zeile"><button class="b" id="versLinks">Versicherungsnachweis: Links an alle senden, denen er fehlt</button></div>';
+    }
+    html += r.offen.length ? '<div class="liste">' + r.offen.map((o, i) =>
+      '<div class="eintrag" data-i="' + i + '"><span class="chip ' + (farbe[o.typ] || '') + '">' + esc(o.typ) + '</span>' +
+      '<div class="haupt">' + esc(o.text) + '</div>' +
+      (o.typ === 'Löschen' ? '<button class="b rot" data-loeschen="' + i + '">Löschen</button>' : '') + '</div>'
+    ).join('') + '</div>' : '<div class="leer">Nichts offen. 🎉</div>';
+    $('inhalt').innerHTML = html;
+
+    document.querySelectorAll('[data-i]').forEach(el => el.addEventListener('click', ev => {
+      if (ev.target.dataset.loeschen !== undefined) return;
+      const o = r.offen[Number(el.dataset.i)];
+      if (o.eingang) versuche(() => zeigeEingang(o.eingang));
+      else if (o.mitglied) versuche(() => zeigeMitglied(o.mitglied));
+    }));
+    document.querySelectorAll('[data-loeschen]').forEach(b => b.addEventListener('click', () => versuche(async () => {
+      const o = r.offen[Number(b.dataset.loeschen)];
+      if (!confirm(o.text + '?\n\nDas löscht die Zeile und den Drive-Ordner. Das kann nicht rückgängig gemacht werden.')) return;
+      await rufe('adminLoeschen', token, o.eingang ? 'eingang' : 'mitglied', o.eingang || o.mitglied);
+      await zeigeOffen();
+      meldung('Gelöscht.', 'ok');
+    })));
+    if (hatVersicherung) $('versLinks').addEventListener('click', () => versuche(async () => {
+      if (!confirm('Allen Mitgliedern ohne Versicherungsnachweis für dieses Jahr einen persönlichen Link per E-Mail schicken?')) return;
+      const x = await rufe('adminVersicherungslinksSenden', token);
+      meldung(x.gesendet + ' E-Mails verschickt.' + (x.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + x.ohneMail.join(', ') : ''), 'ok');
+    }));
+  }
+
+  /* ---------- Eingänge ---------- */
+  async function zeigeEingaenge(alle) {
+    const liste = await rufe('adminEingaenge', token, alle);
+    let html = '<div class="zeile"><h2 style="margin:0;flex:1">' + (alle ? 'Alle Eingänge' : 'Neue Eingänge') + '</h2>' +
+      '<button class="b grau" id="alleUmschalten">' + (alle ? 'Nur neue zeigen' : 'Alle zeigen') + '</button>' +
+      '<button class="b" id="papier">Papierantrag erfassen</button></div>';
+    html += liste.length ? '<div class="liste">' + liste.map((e, i) =>
+      '<div class="eintrag" data-i="' + i + '"><span class="chip ' + (e.status === 'Neu' ? '' : e.status === 'Abgelehnt' ? 'rot' : 'gruen') + '">' + esc(e.status) + '</span>' +
+      '<div class="haupt"><strong>' + esc(e.name) + '</strong> – ' + esc(e.art) +
+      (e.hinweis ? '<div class="neben">' + esc(e.hinweis) + '</div>' : '') + '</div>' +
+      '<span class="neben">' + esc(e.nr) + '<br>' + esc(e.am) + '</span></div>'
+    ).join('') + '</div>' : '<div class="leer">Keine Eingänge.</div>';
+    $('inhalt').innerHTML = html;
+    $('alleUmschalten').addEventListener('click', () => versuche(() => zeigeEingaenge(!alle)));
+    $('papier').addEventListener('click', async () => {
+      if (!papierUrl) { const r = await rufe('adminUebersicht', token); papierUrl = r.papierUrl; }
+      window.open(papierUrl, '_blank');
+    });
+    document.querySelectorAll('[data-i]').forEach(el => el.addEventListener('click', () =>
+      versuche(() => zeigeEingang(liste[Number(el.dataset.i)].nr))));
+  }
+
+  async function zeigeEingang(nr) {
+    const e = await rufe('adminEingang', token, nr);
+    let html = '<button class="b grau zurueck" id="zurueck">← Zurück</button>';
+    html += '<h2>' + esc(e.art) + ': ' + esc(e.name) + ' <span class="chip">' + esc(e.status) + '</span></h2>';
+    html += '<div class="neben">' + esc(e.nr) + ' vom ' + esc(e.am) + (e.mitglied ? ' · Mitglied ' + esc(e.mitglied) : '') + '</div>';
+    if (e.hinweis) html += '<div class="box" style="background:var(--gelb)">' + esc(e.hinweis) + '</div>';
+    html += '<h2>Angaben</h2><table class="info">' + e.felder.map(f =>
+      '<tr><td>' + esc(f[0]) + '</td><td>' + esc(f[1]) + '</td></tr>').join('') + '</table>';
+    html += '<h2>Dateien</h2>' + (e.dateien.length ? e.dateien.map(d =>
+      '<div><a href="' + esc(sicherUrl(d.url)) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a></div>').join('') : '<div class="leer">Keine</div>');
+    if (e.ordner) html += '<div style="margin-top:6px"><a href="' + esc(sicherUrl(e.ordner)) + '" target="_blank" rel="noopener">Ordner in Drive öffnen</a></div>';
+
+    if (e.status === 'Neu') {
+      const neu = String(e.art).indexOf('Neuantrag') === 0;
+      html += '<div class="box">' + (neu
+        ? '<label for="notiz">Notiz zur Aufnahme (optional)</label><input id="notiz" style="width:100%;margin-bottom:10px">' +
+          '<button class="b gruen" id="annehmen">Zur Probe aufnehmen</button> '
+        : '<button class="b gruen" id="annehmen">Ins Mitglied übernehmen</button> ') +
+        '<button class="b rot" id="ablehnen">Ablehnen</button></div>';
+    }
+    $('inhalt').innerHTML = html;
+    $('zurueck').addEventListener('click', () => zeigeTab(tab));
+    if (e.status !== 'Neu') return;
+
+    $('annehmen').addEventListener('click', () => versuche(async () => {
+      const neu = String(e.art).indexOf('Neuantrag') === 0;
+      if (!confirm(neu ? e.name + ' zur Probe aufnehmen?' : 'Angaben ins Mitglied übernehmen?')) return;
+      const r = neu
+        ? await rufe('adminAufnehmen', token, e.nr, $('notiz').value)
+        : await rufe('adminUebernehmen', token, e.nr);
+      await zeigeMitglied(r.mitgliedNr);
+      meldung(neu ? 'Aufgenommen als ' + r.mitgliedNr + '.' : 'Übernommen.', 'ok');
+    }));
+    $('ablehnen').addEventListener('click', () => versuche(async () => {
+      const grund = prompt('Grund für die Ablehnung (wird im Eingang vermerkt):');
+      if (grund === null) return;
+      await rufe('adminAblehnen', token, e.nr, grund);
+      await zeigeEingang(e.nr);
+      meldung('Abgelehnt.', 'ok');
+    }));
+  }
+
+  /* ---------- Mitglieder ---------- */
+  async function zeigeMitglieder() {
+    mitgliederCache = await rufe('adminMitglieder', token);
+    let html = '<div class="zeile"><input id="suche" placeholder="Suchen: Name, Ort, E-Mail …" style="flex:1;min-width:200px">' +
+      '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option>Ausgetreten</option></select>' +
+      '<button class="b grau" id="neuBestand">Bestandsmitglied anlegen</button>' +
+      '<button class="b grau" id="importOeffnen">Liste importieren</button>' +
+      '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button></div>';
+    html += '<div id="importForm" class="box hidden"><strong>Bestandsliste einfügen</strong>' +
+      '<div class="neben" style="margin:6px 0">Aus Excel kopieren: Spalten <b>Vorname, Nachname, E-Mail, Eintritt</b> (Jahr wie 1998 oder Datum TT.MM.JJJJ). ' +
+      'Die Nummern werden nach Eintritt vergeben, die ältesten zuerst, innerhalb eines Jahres alphabetisch nach Nachname.</div>' +
+      '<textarea id="importText" placeholder="Max\tMuster\tmax@beispiel.de\t01.03.1998"></textarea>' +
+      '<div class="zeile" style="margin-top:8px"><button class="b grau" id="importVorschau">Vorschau</button>' +
+      '<button class="b gruen" id="importSpeichern" disabled>Importieren</button></div><div id="importErg"></div></div>';
+    html += '<div id="bestandForm" class="box hidden"><div class="raster">' +
+      '<div><label>Vorname</label><input id="bVorname"></div><div><label>Nachname</label><input id="bNachname"></div>' +
+      '<div><label>E-Mail</label><input id="bEmail" type="email"></div><div><label>Eintritt</label><input id="bEintritt" type="date"></div>' +
+      '<div><label>Alte Mandatsreferenz (leer lassen = Mitgliedsnummer beim Abgleich)</label><input id="bMandat"></div></div>' +
+      '<div style="margin-top:10px"><button class="b" id="bSpeichern">Anlegen</button></div>' +
+      '<div class="neben" style="margin-top:8px">Danach dem Mitglied einen Abgleich-Link schicken, damit es alle Angaben selbst ergänzt.</div></div>';
+    html += '<div id="mListe" class="liste" style="margin-top:12px"></div>';
+    $('inhalt').innerHTML = html;
+
+    const render = () => {
+      const q = $('suche').value.toLowerCase();
+      const f = $('statusFilter').value;
+      const treffer = mitgliederCache.filter(m =>
+        (f ? m.status === f : m.status !== 'Ausgetreten') &&
+        (!q || [m.name, m.ort, m.email, m.nr].join(' ').toLowerCase().indexOf(q) !== -1));
+      $('mListe').innerHTML = treffer.length ? treffer.map(m =>
+        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span>' +
+        '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
+      document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => versuche(() => zeigeMitglied(el.dataset.nr))));
+    };
+    $('suche').addEventListener('input', render);
+    $('statusFilter').addEventListener('change', render);
+    $('neuBestand').addEventListener('click', () => $('bestandForm').classList.toggle('hidden'));
+    $('importOeffnen').addEventListener('click', () => $('importForm').classList.toggle('hidden'));
+    const importZeigen = r => {
+      $('importErg').innerHTML =
+        (r.fehler.length ? '<div class="box" style="background:var(--gelb)">' + r.fehler.map(esc).join('<br>') + '</div>' : '') +
+        '<table class="info" style="margin-top:8px">' + r.mitglieder.map(m =>
+          '<tr><td>' + esc(m.nr) + '</td><td>' + esc(m.name) + '<div class="neben">' + esc([m.email, m.eintritt].filter(Boolean).join(' · ')) + '</div></td></tr>').join('') + '</table>';
+    };
+    $('importVorschau').addEventListener('click', () => versuche(async () => {
+      const r = await rufe('adminImport', token, $('importText').value, true);
+      importZeigen(r);
+      $('importSpeichern').disabled = !r.mitglieder.length;
+      meldung(r.mitglieder.length + ' Mitglieder bereit' + (r.fehler.length ? ', ' + r.fehler.length + ' Zeilen mit Problemen' : '') + '.', r.fehler.length ? 'fehler' : 'ok');
+    }));
+    $('importSpeichern').addEventListener('click', () => versuche(async () => {
+      if (!confirm('Jetzt importieren?')) return;
+      const r = await rufe('adminImport', token, $('importText').value, false);
+      await zeigeMitglieder();
+      meldung(r.mitglieder.length + ' Mitglieder importiert.', 'ok');
+    }));
+    $('abgleichAlle').addEventListener('click', () => versuche(async () => {
+      if (!confirm('Allen Mitgliedern ohne Abgleich jetzt ihren persönlichen Abgleich-Link per E-Mail schicken?')) return;
+      const r = await rufe('adminAbgleichLinksAnAlle', token);
+      meldung(r.gesendet + ' E-Mails verschickt.' + (r.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + r.ohneMail.join(', ') : ''), 'ok');
+    }));
+    $('bSpeichern').addEventListener('click', () => versuche(async () => {
+      const r = await rufe('adminMitgliedAnlegen', token, {
+        vorname: $('bVorname').value, nachname: $('bNachname').value, email: $('bEmail').value,
+        eintritt: $('bEintritt').value, mandatsreferenz: $('bMandat').value
+      });
+      await zeigeMitglied(r.nr);
+      meldung('Angelegt als ' + r.nr + '.', 'ok');
+    }));
+    render();
+  }
+
+  async function zeigeMitglied(nr) {
+    const r = await rufe('adminMitglied', token, nr);
+    const w = r.werte;
+    const name = [w.Vorname, w.Nachname].filter(Boolean).join(' ');
+    let html = '<button class="b grau zurueck" id="zurueck">← Zurück</button>';
+    html += '<h2>' + esc(name) + ' <span class="chip">' + esc(w['Mitglied-Nr.']) + '</span> <span class="chip ' +
+      (w.Status === 'Ausgetreten' ? 'rot' : w.Status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(w.Status) + '</span></h2>';
+
+    /* Status */
+    html += '<div class="zeile">';
+    if (w.Status === 'Probezeit') html += '<button class="b gruen" data-status="vollmitglied">Vollmitglied machen</button>';
+    if (w.Status !== 'Ausgetreten') html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>';
+    if (w.Status === 'Ausgetreten' && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
+      html += '<button class="b" data-status="dmfvGekuendigt">Beim DMFV gekündigt</button>';
+    if (w.Status === 'Ausgetreten') html += '<button class="b grau" data-status="reaktivieren">Austritt zurücknehmen</button>';
+    html += '</div>';
+
+    /* Links */
+    html += '<div class="box"><strong>Persönlicher Link</strong><div class="zeile" style="margin-top:8px">' +
+      '<button class="b" id="linkAbgleich">Abgleich-Link (alle Daten)</button></div>' +
+      '<div class="zeile">' + Object.keys(ARTEN).map(a =>
+        '<label style="display:flex;gap:5px;align-items:center;margin:0"><input type="checkbox" class="nrArt" value="' + esc(a) + '">' + esc(ARTEN[a]) + '</label>').join('') +
+      '<button class="b" id="linkNachreichen">Nachreich-Link</button></div>' +
+      '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="linkSenden" checked> Link direkt per E-Mail an ' + esc(w['E-Mail'] || '(keine E-Mail)') + ' schicken</label>' +
+      '<div id="linkErgebnis"></div></div>';
+
+    /* Daten */
+    html += '<h2>Daten</h2><div class="raster">' + r.editierbar.map(k => {
+      const datum = r.datumsfelder.indexOf(k) !== -1;
+      return '<div><label>' + esc(k) + '</label><input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '"></div>';
+    }).join('') + '</div>';
+    html += '<div class="zeile" style="margin-top:12px"><button class="b" id="speichern">Änderungen speichern</button></div>';
+    html += '<table class="info">' + ['Eintritt', 'Austritt', 'Satzung bestätigt', 'Flugplatzordnung bestätigt', 'Datenschutz bestätigt', 'Letzter Abgleich', 'Geändert am', 'Geändert von']
+      .map(k => '<tr><td>' + esc(k) + '</td><td>' + esc(deDatum(w[k]) || '—') + '</td></tr>').join('') + '</table>';
+
+    /* Nachweis hochladen */
+    html += '<h2>Nachweis hochladen</h2><div class="box"><div class="raster">' +
+      '<div><label>Art</label><select id="nwArt">' + Object.keys(ARTEN).map(a => '<option value="' + esc(a) + '">' + esc(ARTEN[a]) + '</option>').join('') + '</select></div>' +
+      '<div><label>Datei (PDF oder Foto)</label><input id="nwDatei" type="file" accept="image/*,.pdf"></div>' +
+      '<div><label>Gültig bis</label><input id="nwBis" type="date"></div>' +
+      '<div><label>Nummer (eID / Mitgliedsnr., optional)</label><input id="nwNr"></div></div>' +
+      '<div style="margin-top:10px"><button class="b" id="nwHochladen">Hochladen</button></div></div>';
+
+    /* Dateien */
+    html += '<h2>Dateien</h2>' + (r.dateien.length ? r.dateien.map(d =>
+      '<div><a href="' + esc(sicherUrl(d.url)) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a> <span class="neben">' + esc(d.am) + '</span></div>').join('') : '<div class="leer">Noch keine Dateien.</div>');
+    if (w.Ordner) html += '<div style="margin-top:6px"><a href="' + esc(sicherUrl(w.Ordner)) + '" target="_blank" rel="noopener">Ordner in Drive öffnen</a></div>';
+
+    $('inhalt').innerHTML = html;
+    $('zurueck').addEventListener('click', () => zeigeTab(tab));
+
+    document.querySelectorAll('[data-status]').forEach(b => b.addEventListener('click', () => versuche(async () => {
+      const a = b.dataset.status;
+      let datum = '';
+      if (a === 'austritt' || a === 'dmfvGekuendigt') {
+        const vorschlag = a === 'austritt' ? new Date().getFullYear() + '-12-31' : new Date().toISOString().slice(0, 10);
+        datum = prompt(a === 'austritt' ? 'Austrittsdatum (JJJJ-MM-TT):' : 'Gekündigt am (JJJJ-MM-TT):', vorschlag);
+        if (datum === null) return;
+      } else if (!confirm(b.textContent + '?')) return;
+      await rufe('adminStatus', token, nr, a, datum);
+      await zeigeMitglied(nr);
+      meldung('Gespeichert.', 'ok');
+    })));
+
+    $('speichern').addEventListener('click', () => versuche(async () => {
+      const aenderungen = {};
+      document.querySelectorAll('[data-feld]').forEach(el => {
+        if (el.value !== (w[el.dataset.feld] || '')) aenderungen[el.dataset.feld] = el.value;
+      });
+      if (!Object.keys(aenderungen).length) { meldung('Keine Änderungen.', ''); return; }
+      await rufe('adminMitgliedSpeichern', token, nr, aenderungen);
+      await zeigeMitglied(nr);
+      meldung('Gespeichert: ' + Object.keys(aenderungen).join(', '), 'ok');
+    }));
+
+    const linkAnzeigen = x => {
+      $('linkErgebnis').innerHTML = '<div style="margin-top:8px">' + (x.gesendet ? 'Per E-Mail verschickt. ' : '') +
+        'Gültig bis ' + esc(x.gueltigBis) + ':</div><div class="zeile"><input id="linkFeld" readonly style="flex:1" value="' + esc(x.url) + '">' +
+        '<button class="b grau" id="linkKopieren">Kopieren</button></div>';
+      $('linkKopieren').addEventListener('click', () => kopieren(x.url));
+    };
+    $('linkAbgleich').addEventListener('click', () => versuche(async () => {
+      linkAnzeigen(await rufe('adminLink', token, nr, 'abgleich', [], $('linkSenden').checked));
+    }));
+    $('linkNachreichen').addEventListener('click', () => versuche(async () => {
+      const arten = Array.from(document.querySelectorAll('.nrArt:checked')).map(c => c.value);
+      if (!arten.length) { meldung('Bitte mindestens eine Unterlage ankreuzen.', 'fehler'); return; }
+      linkAnzeigen(await rufe('adminLink', token, nr, 'nachreichen', arten, $('linkSenden').checked));
+    }));
+
+    $('nwHochladen').addEventListener('click', () => versuche(async () => {
+      const f = $('nwDatei').files[0];
+      if (!f) { meldung('Bitte eine Datei auswählen.', 'fehler'); return; }
+      const datei = await datei64(f);
+      await rufe('adminNachweisHochladen', token, nr, $('nwArt').value, datei, $('nwBis').value, $('nwNr').value);
+      await zeigeMitglied(nr);
+      meldung('Nachweis gespeichert.', 'ok');
+    }));
+  }
+
+  /* ---------- Listen ---------- */
+  function zeigeListen() {
+    $('inhalt').innerHTML =
+      '<h2>E-Mail-Verteiler</h2><div class="neben">Alle aktuellen Mitglieder und bei Minderjährigen die Eltern. Beim Versenden ins BCC-Feld einfügen.</div>' +
+      '<div class="zeile" style="margin-top:8px"><button class="b" id="verteiler">Verteiler erstellen</button></div><div id="verteilerErg"></div>' +
+      '<h2>Adressliste</h2><div class="zeile"><button class="b" id="adressen">Adressliste herunterladen (CSV)</button></div>' +
+      '<h2>SEPA-Liste für den Kassier</h2><div class="neben">Name, IBAN, Mandatsreferenz und Jahresbetrag. Enthält Bankdaten – nur an den Kassier weitergeben.</div>' +
+      '<div class="zeile" style="margin-top:8px"><button class="b" id="sepa">SEPA-Liste herunterladen (CSV)</button></div><div id="csvErg"></div>';
+
+    $('verteiler').addEventListener('click', () => versuche(async () => {
+      const text = await rufe('adminVerteiler', token);
+      $('verteilerErg').innerHTML = '<textarea id="vt" readonly></textarea><div class="zeile"><button class="b grau" id="vtKopie">Kopieren</button></div>';
+      $('vt').value = text;
+      $('vtKopie').addEventListener('click', () => kopieren(text));
+    }));
+    const csv = (fn, name) => versuche(async () => {
+      const text = await rufe(fn, token);
+      herunterladen(name, text);
+      $('csvErg').innerHTML = '<div class="neben" style="margin-top:8px">Falls kein Download startet: Text kopieren und in Excel einfügen.</div><textarea id="csvText" readonly></textarea>';
+      $('csvText').value = text;
+    });
+    $('adressen').addEventListener('click', () => csv('adminAdressliste', 'FMSG Adressliste.csv'));
+    $('sepa').addEventListener('click', () => csv('adminSepaListe', 'FMSG SEPA-Liste.csv'));
+  }
+
+  /* ---------- Start ---------- */
+  try { token = sessionStorage.getItem('fmsgToken') || ''; } catch (e) { token = ''; }
+  if (token) start();
+})();
+</script>
+</body>
+</html>
