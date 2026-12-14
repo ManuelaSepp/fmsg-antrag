@@ -534,6 +534,7 @@
         <div class="feld">
           <label for="schuelerAzubiNachweis">Nachweis hochladen <span class="pflicht">*</span></label>
           <input id="schuelerAzubiNachweis" type="file" accept="image/*,.pdf,application/pdf">
+<div class="iban-status ok hidden nachweis-ok" id="schuelerAzubiNachweisOk"></div>
           <div class="nur-druck druck-datei" data-datei="schuelerAzubiNachweis"></div>
         </div>
       </div>
@@ -594,6 +595,7 @@
       <div class="feld">
         <label for="euNachweis">Nachweis der EU-Registrierung <span class="pflicht">*</span></label>
         <input id="euNachweis" type="file" accept="image/*,.pdf,application/pdf">
+<div class="iban-status ok hidden nachweis-ok" id="euNachweisOk"></div>
         <div class="nur-druck druck-datei" data-datei="euNachweis"></div>
         <div class="hinweis">Bitte ein Foto oder eine PDF des Nachweises hochladen.</div>
       </div>
@@ -621,6 +623,7 @@
       <div class="feld">
         <label for="knNachweis">Nachweis hochladen <span class="pflicht">*</span></label>
         <input id="knNachweis" type="file" accept="image/*,.pdf,application/pdf">
+<div class="iban-status ok hidden nachweis-ok" id="knNachweisOk"></div>
         <div class="nur-druck druck-datei" data-datei="knNachweis"></div>
       </div>
       <div class="feld">
@@ -663,6 +666,7 @@
       <div class="feld">
         <label for="dachverbandNachweis">Nachweis <span class="pflicht">*</span></label>
         <input id="dachverbandNachweis" type="file" accept="image/*,.pdf,application/pdf">
+<div class="iban-status ok hidden nachweis-ok" id="dachverbandNachweisOk"></div>
         <div class="nur-druck druck-datei" data-datei="dachverbandNachweis"></div>
         <div class="hinweis">Bitte Foto oder PDF des Verbands-/Versicherungsnachweises hochladen.</div>
       </div>
@@ -751,6 +755,14 @@
   </div>
 
   <h2>SEPA-Lastschriftmandat</h2>
+  <div id="bankGeaendertBereich" class="info hidden" style="margin-bottom:14px;">
+    <div id="ibanBisher" style="margin-bottom:8px;"></div>
+    <label class="pflicht-check">
+      <input id="bankGeaendert" type="checkbox">
+      <span>Meine Bankverbindung hat sich geändert (neues SEPA-Mandat erteilen)</span>
+    </label>
+  </div>
+  <div id="sepaFelder">
   <div id="sepaMandatstext" class="hinweis" style="margin-bottom:14px;line-height:1.5;">
     <p>Ich ermächtige die FMSG Aschheim (Gläubiger-Identifikationsnummer DE46ZZZ00000745071), wiederkehrende Zahlungen (Mitgliedsbeiträge, Aufnahmegebühr und – falls gewählt – DMFV-Beiträge) von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die von der FMSG Aschheim auf mein Konto gezogenen Lastschriften einzulösen.</p>
     <p>Hinweis: Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. Es gelten dabei die mit meinem Kreditinstitut vereinbarten Bedingungen.</p>
@@ -791,6 +803,7 @@
       <canvas id="sepaUnterschrift" class="unterschrift-canvas"></canvas>
     </div>
     <button type="button" class="button-klein" id="sepaUnterschriftLoeschen">Unterschrift löschen</button>
+  </div>
   </div>
 
   <div id="mitgliedUnterschriftBereich">
@@ -907,9 +920,59 @@
     dokumente: []
   };
 
+  // Im Abgleich: Nachweise, die schon gültig vorliegen, müssen nicht neu
+  // hochgeladen werden, solange die zugehörigen Angaben unverändert sind.
+  const NACHWEIS_FELD = {
+    euNachweis: { art: 'eu', feld: 'eID', wert: st => st.eID },
+    knNachweis: { art: 'kn', feld: 'knGueltigBis', wert: st => st.bis },
+    dachverbandNachweis: { art: 'dachverband', feld: 'dachverbandGueltigBis', wert: st => st.bis },
+    schuelerAzubiNachweis: { art: 'schueler', feld: '', wert: () => '' }
+  };
+  function nachweisLiegtVor(id) {
+    const n = NACHWEIS_FELD[id];
+    if (!n || config.modus !== 'abgleich' || !config.nachweise) return false;
+    const st = config.nachweise[n.art];
+    if (!st || !st.ok) return false;
+    return !n.feld || ($(n.feld) && $(n.feld).value.trim() === n.wert(st));
+  }
+  function deDatum(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : '';
+  }
+  function zeigeNachweisStatus(id) {
+    const hinweis = $(id + 'Ok');
+    if (!hinweis) return;
+    const vor = nachweisLiegtVor(id);
+    hinweis.classList.toggle('hidden', !vor);
+    if (!vor) return;
+    const st = config.nachweise[NACHWEIS_FELD[id].art];
+    hinweis.textContent = '✓ Liegt uns schon vor' +
+      (st.bis ? ' (gültig bis ' + deDatum(st.bis) + ')' : '') +
+      '. Nur hochladen, wenn du einen neueren Nachweis hast.';
+  }
+
   function setRequired(id, required) {
     const el = $(id);
-    if (el) el.required = !!required;
+    if (!el) return;
+    if (NACHWEIS_FELD[id]) {
+      el.dataset.pflicht = required ? '1' : '';
+      if (required && nachweisLiegtVor(id)) required = false;
+      zeigeNachweisStatus(id);
+    }
+    el.required = !!required;
+  }
+  function pruefeNachweisPflicht() {
+    Object.keys(NACHWEIS_FELD).forEach(id => setRequired(id, $(id).dataset.pflicht === '1'));
+  }
+
+  function sepaAnzeigen() {
+    const abgleich = config.modus === 'abgleich' && !config.sepaImmer;
+    const mitSepa = !abgleich || $('bankGeaendert').checked;
+    show('bankGeaendertBereich', abgleich);
+    show('sepaFelder', mitSepa);
+    ['kontoinhaber', 'iban', 'bic', 'bankname'].forEach(id => { $(id).required = mitSepa; });
+    if (mitSepa) setTimeout(() => sepaSignaturPad.resize(), 50);
+    return mitSepa;
   }
 
   function show(id, sichtbar) {
@@ -1499,7 +1562,8 @@
       }
     }
 
-    if (!ibanGueltig($('iban').value)) {
+    const mitSepa = sepaAnzeigen();
+    if (mitSepa && !ibanGueltig($('iban').value)) {
       $('iban').focus();
       setMeldung('Bitte die IBAN prüfen.', 'fehler');
       return false;
@@ -1515,7 +1579,7 @@
 
     let signaturFehlt = false;
     if (mitgliedSignaturPad.leer()) { mitgliedSignaturPad.markiereFehler(); signaturFehlt = true; }
-    if (sepaSignaturPad.leer()) { sepaSignaturPad.markiereFehler(); signaturFehlt = true; }
+    if (mitSepa && sepaSignaturPad.leer()) { sepaSignaturPad.markiereFehler(); signaturFehlt = true; }
     if (istMinderjaehrig() && vertreterSignaturPad.leer()) { vertreterSignaturPad.markiereFehler(); signaturFehlt = true; }
     if (signaturFehlt) {
       setMeldung('Bitte die erforderlichen Unterschriften ergänzen.', 'fehler');
@@ -1597,7 +1661,8 @@
       bankname: $('bankname').value.trim(),
       unterschriftMitglied: papier ? '' : mitgliedSignaturPad.alsBild(),
       unterschriftVertreter: !papier && istMinderjaehrig() ? vertreterSignaturPad.alsBild() : '',
-      unterschriftSepa: papier ? '' : sepaSignaturPad.alsBild()
+      unterschriftSepa: papier || !sepaAnzeigen() ? '' : sepaSignaturPad.alsBild(),
+      bankGeaendert: config.modus === 'abgleich' && $('bankGeaendert').checked
     };
   }
 
@@ -1657,6 +1722,8 @@
   $('versicherungUeberVerein').addEventListener('change', aktualisiereDmfv);
   $('dmfvTarif').addEventListener('change', aktualisiereKosten);
   $('mitgliedAb').addEventListener('change', aktualisiereKosten);
+  $('bankGeaendert').addEventListener('change', sepaAnzeigen);
+  ['eID', 'knGueltigBis', 'dachverbandGueltigBis'].forEach(id => $(id).addEventListener('input', pruefeNachweisPflicht));
   $('schuelerAzubiNachweis').addEventListener('change', aktualisiereKosten);
 
 
@@ -1702,7 +1769,10 @@
       $('seitenTitel').textContent = 'Mitgliedsdaten prüfen';
       show('beginnBereich', false);
       setRequired('mitgliedAb', false);
-      $('seitenText').textContent = 'Hallo ' + (config.name || '') + ', bitte prüfe deine Angaben, ergänze, was fehlt, und unterschreibe am Ende neu. IBAN und Nachweise bitte neu eingeben bzw. hochladen.';
+      $('seitenText').textContent = 'Hallo ' + (config.name || '') + ', bitte prüfe deine Angaben, ergänze, was fehlt, und unterschreibe am Ende. Nachweise, die uns schon gültig vorliegen, musst du nicht neu hochladen.';
+      $('ibanBisher').textContent = config.ibanGekuerzt
+        ? 'Bisher hinterlegt: ' + config.ibanGekuerzt + '. Das bestehende SEPA-Mandat gilt weiter.'
+        : 'Das bestehende SEPA-Mandat gilt weiter.';
       sendenButton.textContent = 'Angaben absenden';
 
       ['vorname','nachname','geburtsdatum','beitragskategorie','strasse','hausnummer','plz','ort','email','telefon',
@@ -1727,6 +1797,8 @@
         setzeWert('dachverbandGueltigBis', p.dachverbandGueltigBis);
       }
       show('kostenBereich', false);
+      pruefeNachweisPflicht();
+      sepaAnzeigen();
     }
   }
 
