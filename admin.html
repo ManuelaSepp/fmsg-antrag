@@ -68,6 +68,29 @@
     a { color: var(--blau); }
     .laden { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; font-weight: 700; z-index: 10; }
     .laden.aktiv { display: flex; }
+    .ph { cursor: pointer; margin: 0 4px 4px 0; border: 0; }
+    .ph:hover { background: var(--blau); color: #fff; }
+    #vText { min-height: 260px; font-family: Arial, Helvetica, sans-serif; line-height: 1.45; }
+    .empf { max-height: 240px; overflow: auto; border: 1px solid var(--rand); border-radius: 10px; background: #fff; }
+    .empf label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--rand); color: var(--text); font-size: 14px; }
+    .vorschau { white-space: pre-wrap; background: #fff; border: 1px solid var(--rand); border-radius: 10px; padding: 14px; }
+    #druck { display: none; }
+    /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
+    @page { size: A4; margin: 15mm 20mm 20mm 20mm; }
+    @media print {
+      body { background: #fff; }
+      body > *:not(#druck) { display: none !important; }
+      #druck { display: block; }
+    }
+    .brief { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; color: #000; page-break-after: always; break-after: page; }
+    .brief:last-child { page-break-after: auto; break-after: auto; }
+    .brief .kopf { position: relative; height: 92mm; }
+    .brief .logo { position: absolute; right: 0; top: 0; width: 38mm; max-height: 30mm; object-fit: contain; }
+    .brief .absender { position: absolute; left: 5mm; top: 40mm; width: 80mm; font-size: 7pt; text-decoration: underline; white-space: nowrap; overflow: hidden; }
+    .brief .anschrift { position: absolute; left: 5mm; top: 47.7mm; width: 80mm; font-size: 11pt; line-height: 1.3; }
+    .brief .datum { position: absolute; right: 0; top: 83mm; }
+    .brief .betreff { font-weight: 700; margin: 0 0 8mm 5mm; }
+    .brief .text { margin-left: 5mm; white-space: pre-wrap; }
   </style>
 </head>
 <body>
@@ -92,6 +115,7 @@
     <button data-tab="eingaenge">Eingänge</button>
     <button data-tab="mitglieder">Mitglieder</button>
     <button data-tab="listen">Listen</button>
+    <button data-tab="vorlagen">Briefe &amp; Mails</button>
   </nav>
   <main>
     <div class="karte">
@@ -100,6 +124,8 @@
     </div>
   </main>
 </div>
+
+<div id="druck"></div>
 
 <div id="laden" class="laden">Bitte warten …</div>
 
@@ -254,6 +280,7 @@
     if (t === 'eingaenge') return versuche(() => zeigeEingaenge(false));
     if (t === 'mitglieder') return versuche(zeigeMitglieder);
     if (t === 'listen') return zeigeListen();
+    if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
   }
 
   /* ---------- Offen ---------- */
@@ -452,6 +479,7 @@
     if (w.Status === 'Ausgetreten' && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
       html += '<button class="b" data-status="dmfvGekuendigt">Beim DMFV gekündigt</button>';
     if (w.Status === 'Ausgetreten') html += '<button class="b grau" data-status="reaktivieren">Austritt zurücknehmen</button>';
+    html += '<button class="b grau" id="ausVorlage">Brief/Mail aus Vorlage</button>';
     html += '</div>';
 
     /* Links */
@@ -487,6 +515,12 @@
 
     $('inhalt').innerHTML = html;
     $('zurueck').addEventListener('click', () => zeigeTab(tab));
+    $('ausVorlage').addEventListener('click', () => {
+      tab = 'vorlagen';
+      meldung('');
+      document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktiv', b.dataset.tab === 'vorlagen'));
+      versuche(() => zeigeVorlagen([nr]));
+    });
 
     document.querySelectorAll('[data-status]').forEach(b => b.addEventListener('click', () => versuche(async () => {
       const a = b.dataset.status;
@@ -560,6 +594,217 @@
     });
     $('adressen').addEventListener('click', () => csv('adminAdressliste', 'FMSG Adressliste.csv'));
     $('sepa').addEventListener('click', () => csv('adminSepaListe', 'FMSG SEPA-Liste.csv'));
+  }
+
+  /* ---------- Briefe & Mails aus Vorlagen ---------- */
+  async function zeigeVorlagen(vorauswahl) {
+    let v = await rufe('adminVorlagen', token);
+    const alle = await rufe('adminMitglieder', token);
+    const gewaehlt = new Set(vorauswahl || []);
+    const extraWerte = {};
+    let letztesFeld = null;
+
+    const bekannt = () => new Set(v.platzhalter.map(p => p.name.toLowerCase()).concat(v.felder.map(f => f.toLowerCase())));
+    const optionen = () => '<option value="">– leere Vorlage –</option>' +
+      v.vorlagen.map((x, i) => '<option value="' + i + '">' + esc(x.name) + '</option>').join('');
+
+    let html = '<h2>1. Empfänger</h2>' +
+      '<div class="zeile"><input id="eSuche" placeholder="Suchen: Name, Ort …" style="flex:1;min-width:180px">' +
+      '<button class="b grau" data-auswahl="aktuell">Alle aktuellen</button>' +
+      '<button class="b grau" data-auswahl="Probezeit">Nur Probezeit</button>' +
+      '<button class="b grau" data-auswahl="Ausgetreten">Ausgetretene</button>' +
+      '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
+      '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
+      '<h2>2. Vorlage und Text</h2>' +
+      '<div class="zeile"><select id="vWahl" style="min-width:260px">' + optionen() + '</select>' +
+      '<button class="b grau" id="vSpeichern">Als Vorlage speichern</button>' +
+      '<button class="b grau" id="vLoeschen">Vorlage löschen</button></div>' +
+      '<div id="vHinweis" class="neben" style="margin-bottom:8px"></div>' +
+      '<label for="vBetreff">Betreff</label><input id="vBetreff" style="width:100%;margin-bottom:10px">' +
+      '<label for="vText">Text</label><textarea id="vText"></textarea>' +
+      '<div class="neben" style="margin:8px 0 4px">Platzhalter anklicken, um ihn an der Cursorstelle einzufügen. Eigene Platzhalter wie {Einzugsdatum} werden unten abgefragt.</div>' +
+      '<div>' + v.platzhalter.map(p => '<button type="button" class="chip ph" title="' + esc(p.erklaerung) + '" data-ph="' + esc(p.name) + '">{' + esc(p.name) + '}</button>').join('') + '</div>' +
+      '<div id="vExtra"></div>' +
+      '<h2>3. Erstellen</h2>' +
+      '<div class="zeile"><button class="b grau" id="vVorschau">Vorschau</button>' +
+      '<button class="b" id="vDrucken">Brief drucken / als PDF</button>' +
+      '<button class="b gruen" id="vMail">E-Mail senden</button></div>' +
+      '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). Im Druckdialog „Kopf- und Fußzeilen“ ausschalten; ' +
+      'statt Drucker geht auch „Als PDF speichern“. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
+      'E-Mail: geht an das Mitglied, bei Minderjährigen auch an die Eltern. Heute noch möglich: ' + esc(v.mailRest) + ' E-Mails.</div>' +
+      '<div id="vErg" style="margin-top:12px"></div>';
+    $('inhalt').innerHTML = html;
+
+    /* Empfänger */
+    const renderEmpf = () => {
+      const q = $('eSuche').value.toLowerCase();
+      const treffer = alle.filter(m => !q || [m.name, m.ort, m.email, m.nr].join(' ').toLowerCase().indexOf(q) !== -1);
+      $('eListe').innerHTML = treffer.length ? treffer.map(m =>
+        '<label><input type="checkbox" class="eWahl" value="' + esc(m.nr) + '"' + (gewaehlt.has(m.nr) ? ' checked' : '') + '>' +
+        '<span style="flex:1">' + esc(m.name) + ' <span class="neben">' + esc([m.ort, m.email || 'keine E-Mail'].filter(Boolean).join(' · ')) + '</span></span>' +
+        '<span class="chip ' + (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span></label>').join('')
+        : '<div class="leer">Keine Treffer.</div>';
+      document.querySelectorAll('.eWahl').forEach(c => c.addEventListener('change', () => {
+        if (c.checked) gewaehlt.add(c.value); else gewaehlt.delete(c.value);
+        zaehle();
+      }));
+      zaehle();
+    };
+    const zaehle = () => {
+      const ohne = alle.filter(m => gewaehlt.has(m.nr) && !m.email).length;
+      $('eAnzahl').textContent = gewaehlt.size + ' ausgewählt' + (ohne ? ', davon ' + ohne + ' ohne E-Mail-Adresse' : '') + '.';
+    };
+    $('eSuche').addEventListener('input', renderEmpf);
+    document.querySelectorAll('[data-auswahl]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.auswahl;
+      gewaehlt.clear();
+      alle.forEach(m => {
+        if ((a === 'aktuell' && m.status !== 'Ausgetreten') || m.status === a) gewaehlt.add(m.nr);
+      });
+      renderEmpf();
+    }));
+    renderEmpf();
+
+    /* Vorlage wählen */
+    const ladeVorlage = () => {
+      const x = v.vorlagen[$('vWahl').value];
+      $('vBetreff').value = x ? x.betreff : '';
+      $('vText').value = x ? x.text : '';
+      $('vHinweis').textContent = x && x.hinweis ? 'Hinweis: ' + x.hinweis : '';
+      zusatzfelder();
+    };
+    $('vWahl').addEventListener('change', ladeVorlage);
+
+    /* Platzhalter einfügen */
+    ['vBetreff', 'vText'].forEach(id => $(id).addEventListener('focus', () => { letztesFeld = $(id); }));
+    document.querySelectorAll('[data-ph]').forEach(b => b.addEventListener('click', () => {
+      const f = letztesFeld || $('vText');
+      const t = '{' + b.dataset.ph + '}';
+      const a = f.selectionStart ?? f.value.length, e = f.selectionEnd ?? f.value.length;
+      f.value = f.value.slice(0, a) + t + f.value.slice(e);
+      f.focus();
+      f.selectionStart = f.selectionEnd = a + t.length;
+      zusatzfelder();
+    }));
+
+    /* Eigene Platzhalter → Eingabefelder (ein Wert für alle Empfänger) */
+    function zusatzfelder() {
+      document.querySelectorAll('[data-extra]').forEach(el => { extraWerte[el.dataset.extra] = el.value; });
+      const k = bekannt();
+      const namen = [];
+      ($('vBetreff').value + '\n' + $('vText').value).replace(/\{([^{}\n]{1,60})\}/g, (g, n) => {
+        n = n.trim();
+        if (!k.has(n.toLowerCase()) && namen.indexOf(n) === -1) namen.push(n);
+        return g;
+      });
+      $('vExtra').innerHTML = namen.length ? '<div class="box"><strong>Angaben für diesen Brief / diese Mail</strong>' +
+        '<div class="raster" style="margin-top:8px">' + namen.map(n =>
+          '<div><label>' + esc(n) + '</label>' + (/mitteilung|text/i.test(n)
+            ? '<textarea data-extra="' + esc(n) + '"></textarea>' : '<input data-extra="' + esc(n) + '">') + '</div>').join('') +
+        '</div></div>' : '';
+      document.querySelectorAll('[data-extra]').forEach(el => { el.value = extraWerte[el.dataset.extra] || ''; });
+    }
+    let zTimer = null;
+    ['vBetreff', 'vText'].forEach(id => $(id).addEventListener('input', () => {
+      clearTimeout(zTimer); zTimer = setTimeout(zusatzfelder, 400);
+    }));
+    const extra = () => {
+      const o = {};
+      document.querySelectorAll('[data-extra]').forEach(el => { o[el.dataset.extra] = el.value; });
+      return o;
+    };
+    const auswahl = () => {
+      // Reihenfolge wie in der Liste, nur vorhandene Nummern.
+      const nrs = alle.filter(m => gewaehlt.has(m.nr)).map(m => m.nr);
+      if (!nrs.length) throw new Error('Bitte oben mindestens einen Empfänger auswählen.');
+      if (!$('vText').value.trim()) throw new Error('Der Text ist leer.');
+      return nrs;
+    };
+    const fehlendText = briefe => {
+      const f = briefe.filter(b => b.fehlend.length);
+      return f.length ? 'Bei ' + f.length + ' Empfänger(n) fehlen Angaben: ' +
+        f.slice(0, 6).map(b => b.name + ' (' + b.fehlend.join(', ') + ')').join('; ') + (f.length > 6 ? ' …' : '') : '';
+    };
+
+    /* Vorschau */
+    $('vVorschau').addEventListener('click', () => versuche(async () => {
+      const nrs = auswahl();
+      const r = await rufe('adminSerienbrief', token, nrs.slice(0, 1), $('vBetreff').value, $('vText').value, extra());
+      const b = r.briefe[0];
+      $('vErg').innerHTML = '<div class="neben">Vorschau für ' + esc(b.name) + (nrs.length > 1 ? ' (1 von ' + nrs.length + ')' : '') + ':</div>' +
+        (b.fehlend.length ? '<div class="box" style="background:var(--gelb)">Ohne Wert: ' + esc(b.fehlend.join(', ')) + '</div>' : '') +
+        '<div class="vorschau"><b>' + esc(b.betreff) + '</b>\n\n' + esc(b.text) + '</div>';
+    }));
+
+    /* Brief drucken */
+    $('vDrucken').addEventListener('click', () => versuche(async () => {
+      const nrs = auswahl();
+      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra());
+      const ohneAdresse = r.briefe.filter(b => b.anschrift.length < 3).map(b => b.name);
+      const warnung = [fehlendText(r.briefe), ohneAdresse.length ? 'Ohne vollständige Anschrift: ' + ohneAdresse.join(', ') : '']
+        .filter(Boolean).join('\n\n');
+      if (warnung && !confirm(warnung + '\n\nTrotzdem drucken?')) return;
+      const logo = document.querySelector('header img');
+      const logoHtml = logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
+      $('druck').innerHTML = r.briefe.map(b =>
+        '<div class="brief"><div class="kopf">' + logoHtml +
+        '<div class="absender">' + esc(r.absender) + '</div>' +
+        '<div class="anschrift">' + b.anschrift.map(esc).join('<br>') + '</div>' +
+        '<div class="datum">' + esc(r.ort ? r.ort + ', ' : '') + esc(r.heute) + '</div></div>' +
+        (b.betreff ? '<div class="betreff">' + esc(b.betreff) + '</div>' : '') +
+        '<div class="text">' + esc(b.text) + '</div></div>').join('');
+      const fertig = () => { $('druck').innerHTML = ''; window.removeEventListener('afterprint', fertig); };
+      window.addEventListener('afterprint', fertig);
+      const bild = $('druck').querySelector('img');
+      if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
+      setTimeout(() => window.print(), 100);
+      meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet.', 'ok');
+    }));
+
+    /* E-Mail senden */
+    $('vMail').addEventListener('click', () => versuche(async () => {
+      const nrs = auswahl();
+      if (!$('vBetreff').value.trim()) throw new Error('Bitte einen Betreff angeben.');
+      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra());
+      const mit = r.briefe.filter(b => b.email);
+      if (!mit.length) throw new Error('Keiner der Empfänger hat eine E-Mail-Adresse.');
+      const ohne = r.briefe.length - mit.length;
+      const frage = 'E-Mail jetzt an ' + mit.length + ' Empfänger senden?' +
+        (mit.length === 1 ? '\n(' + mit[0].email + ')' : '') +
+        (ohne ? '\n\n' + ohne + ' ohne E-Mail-Adresse bekommen nichts – für sie bitte einen Brief drucken.' : '') +
+        (fehlendText(r.briefe) ? '\n\n' + fehlendText(r.briefe) : '');
+      if (!confirm(frage)) return;
+      const vorlage = v.vorlagen[$('vWahl').value];
+      const e = await rufe('adminSerienmail', token, nrs, $('vBetreff').value, $('vText').value, extra(), vorlage ? vorlage.name : '');
+      meldung(e.gesendet + ' E-Mail(s) verschickt.' +
+        (e.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + e.ohneMail.join(', ') + '.' : '') +
+        (e.fehler.length ? ' Fehler: ' + e.fehler.join('; ') : ''), e.fehler.length ? 'fehler' : 'ok');
+    }));
+
+    /* Vorlage speichern / löschen */
+    const neuLaden = async name => {
+      v = await rufe('adminVorlagen', token);
+      $('vWahl').innerHTML = optionen();
+      const i = v.vorlagen.findIndex(x => x.name.toLowerCase() === String(name || '').toLowerCase());
+      $('vWahl').value = i >= 0 ? String(i) : '';
+    };
+    $('vSpeichern').addEventListener('click', () => versuche(async () => {
+      const alt = v.vorlagen[$('vWahl').value];
+      const name = prompt('Name der Vorlage (gleicher Name = überschreiben):', alt ? alt.name : '');
+      if (name === null || !name.trim()) return;
+      const r = await rufe('adminVorlageSpeichern', token, name.trim(), $('vBetreff').value, $('vText').value, alt && alt.name === name.trim() ? alt.hinweis : '');
+      await neuLaden(name.trim());
+      meldung(r.neu ? 'Neue Vorlage gespeichert.' : 'Vorlage überschrieben.', 'ok');
+    }));
+    $('vLoeschen').addEventListener('click', () => versuche(async () => {
+      const alt = v.vorlagen[$('vWahl').value];
+      if (!alt) { meldung('Bitte zuerst eine Vorlage auswählen.', 'fehler'); return; }
+      if (!confirm('Vorlage „' + alt.name + '“ löschen?')) return;
+      await rufe('adminVorlageLoeschen', token, alt.name);
+      await neuLaden('');
+      ladeVorlage();
+      meldung('Vorlage gelöscht.', 'ok');
+    }));
   }
 
   /* ---------- Start ---------- */
