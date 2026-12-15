@@ -3,6 +3,10 @@
 <head>
   <base target="_top">
   <title>FMSG Aschheim – Mitgliedschaft</title>
+  <link rel="icon" type="image/png" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest-antrag.webmanifest">
+  <meta name="theme-color" content="#2f6fad">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <script>window.FMSG_API = "https://script.google.com/macros/s/AKfycbwS7c_ligijGS88LavlnAz4dLym5L_Zdmly7hZXA9cxIZ9Aq3VbatXdVb3CoBZA2fM_cw/exec";</script>
@@ -477,6 +481,7 @@
       </div>
       <div id="papierHinweis" class="hinweis hidden" style="margin-top:6px;">Lieber auf Papier? <a id="papierLink" href="#" target="_blank" rel="noopener noreferrer">Formular zum Ausdrucken</a></div>
     </div>
+    <img class="vereinslogo" src="logo.png" alt="FMSG Aschheim e.V.">
   </div>
 
   <h2>Persönliche Daten</h2>
@@ -1782,6 +1787,9 @@
 
     if (config.modus === 'nachreichen') {
       form.classList.add('hidden');
+      const logo = document.querySelector('.vereinslogo');
+      const kopf = document.querySelector('#nachreichBereich .app-kopf');
+      if (logo && kopf && !kopf.querySelector('.vereinslogo')) kopf.appendChild(logo.cloneNode(true));
       baueNachreichen();
       show('nachreichBereich', true);
       return;

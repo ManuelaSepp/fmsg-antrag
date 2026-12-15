@@ -3,6 +3,10 @@
 <head>
   <base target="_top">
   <title>FMSG Aschheim – Verwaltung</title>
+  <link rel="icon" type="image/png" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest-admin.webmanifest">
+  <meta name="theme-color" content="#2f6fad">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <script>window.FMSG_API = "https://script.google.com/macros/s/AKfycbwS7c_ligijGS88LavlnAz4dLym5L_Zdmly7hZXA9cxIZ9Aq3VbatXdVb3CoBZA2fM_cw/exec";</script>
@@ -19,6 +23,7 @@
     body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--text); background: var(--hinter); font-size: 15px; }
     header { background: #fff; border-bottom: 1px solid var(--rand); padding: 12px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
     header img { height: 44px; }
+    .login-logo { display: block; width: 150px; max-width: 60%; height: auto; margin: 0 auto 14px; }
     header h1 { font-size: 18px; margin: 0; flex: 1; }
     nav { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 18px 0; }
     nav button { border: 1px solid var(--rand); background: #fff; border-radius: 10px 10px 0 0; padding: 10px 16px; font-weight: 700; color: var(--grau); cursor: pointer; }
@@ -77,7 +82,7 @@
 
 <div id="app" class="hidden">
   <header>
-    
+    <img src="logo.png" alt="FMSG Aschheim e.V.">
     <h1>FMSG Verwaltung</h1>
     <span id="wer" class="neben"></span>
     <button class="b grau" id="abmelden">Abmelden</button>
@@ -227,6 +232,15 @@
     zeigeTab('offen');
   }
 
+  // Vereinslogo auch auf der Anmeldeseite zeigen.
+  (function () {
+    const logo = document.querySelector('header img');
+    if (logo) {
+      const l = logo.cloneNode(true);
+      l.className = 'login-logo';
+      $('loginSeite').insertBefore(l, $('loginSeite').firstChild);
+    }
+  })();
   $('loginKnopf').addEventListener('click', anmelden);
   $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') anmelden(); });
   $('abmelden').addEventListener('click', () => abmelden(false));
