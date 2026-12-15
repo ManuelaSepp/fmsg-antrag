@@ -737,12 +737,14 @@
     <div id="kostenDetails" class="kosten-details"></div>
   </div>
 
+  <div id="dokumentBereich">
   <h2>Dokumente</h2>
   <div class="info">
     Bitte lies die hinterlegten Pflichtdokumente und bestätige jedes Dokument einzeln.
     <div id="dokumentListe" class="dokument-bestaetigung">
       <div class="hinweis">Dokumente werden geladen …</div>
     </div>
+  </div>
   </div>
   <div id="kuendigungHinweis" class="hinweis" style="margin-top:10px;"></div>
 
@@ -1768,6 +1770,8 @@
       const p = config.prefill || {};
       $('seitenTitel').textContent = 'Mitgliedsdaten prüfen';
       show('kuendigungHinweis', false);
+      // Bestandsmitglieder haben Satzung und Flugplatzordnung schon bestätigt.
+      show('dokumentBereich', false);
       show('beginnBereich', false);
       setRequired('mitgliedAb', false);
       $('seitenText').textContent = 'Hallo ' + (config.name || '') + ', bitte prüfe deine Angaben, ergänze, was fehlt, und unterschreibe am Ende. Nachweise, die uns schon gültig vorliegen, musst du nicht neu hochladen.';
