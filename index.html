@@ -868,6 +868,7 @@
   <div id="nachreichMeldung" class="pruefmeldung"></div>
 </div>
 
+<div id="ladeHinweis" class="pruefmeldung ok hidden">Einen Moment, dein Link wird geladen …</div>
 <div id="startFehler" class="pruefmeldung"></div>
 </div>
 
@@ -1294,8 +1295,16 @@
   }
 
   function ladeKonfiguration() {
+    // Mit persönlichem Link erst nach dem Laden das passende Formular zeigen
+    // (sonst blitzt bei Nachreich-Links kurz das ganze Formular auf).
+    if (LINK_TOKEN) {
+      form.classList.add('hidden');
+      show('ladeHinweis', true);
+    }
     server('formularStart', [LINK_TOKEN, PAPIER_TOKEN], res => {
+        show('ladeHinweis', false);
         if (res && res.erfolg) config = Object.assign(config, res);
+        if (config.modus !== 'nachreichen') form.classList.remove('hidden');
         if (config.logoDataUrl && !document.querySelector('.vereinslogo')) {
           const img = document.createElement('img');
           img.className = 'vereinslogo';
@@ -1325,6 +1334,7 @@
         aktualisiereDachverband();
         wendeModusAn();
       }, err => {
+        show('ladeHinweis', false);
         form.classList.add('hidden');
         $('startFehler').className = 'pruefmeldung fehler';
         $('startFehler').innerHTML = escapeHtml(fehlerText(err));
