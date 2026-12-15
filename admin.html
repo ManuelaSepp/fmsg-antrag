@@ -261,6 +261,7 @@
     html += r.offen.length ? '<div class="liste">' + r.offen.map((o, i) =>
       '<div class="eintrag" data-i="' + i + '"><span class="chip ' + (farbe[o.typ] || '') + '">' + esc(o.typ) + '</span>' +
       '<div class="haupt">' + esc(o.text) + '</div>' +
+      (o.eingang ? '<span class="neben">' + esc(o.eingang) + '<br>' + esc(o.am) + '</span>' : '') +
       (o.typ === 'Löschen' ? '<button class="b rot" data-loeschen="' + i + '">Löschen</button>' : '') + '</div>'
     ).join('') + '</div>' : '<div class="leer">Nichts offen. 🎉</div>';
     $('inhalt').innerHTML = html;
