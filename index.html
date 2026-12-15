@@ -128,6 +128,7 @@
     input[type="file"] { padding: 9px; }
     input:disabled, select:disabled { background: #f3f5f7; color: #4f5c68; }
 
+    .hinweis-wichtig { font-size: 16px !important; font-weight: 700; color: var(--text, #222) !important; }
     .hinweis {
       margin-top: 6px;
       font-size: 13px;
@@ -403,6 +404,7 @@
       label { font-weight: 700; font-size: 9pt; margin-bottom: 1px; color: #333; }
       .pflicht { color: #000; }
       .hinweis { font-size: 8.5pt; color: #444; margin-top: 2px; }
+      .hinweis-wichtig { font-size: 10.5pt !important; color: #000 !important; }
 
       /* Eingabefelder wie ausgefüllte Formularzeilen darstellen */
       input, select, textarea {
@@ -746,7 +748,7 @@
     </div>
   </div>
   </div>
-  <div id="kuendigungHinweis" class="hinweis" style="margin-top:10px;"></div>
+  <div id="kuendigungHinweis" class="hinweis hinweis-wichtig" style="margin-top:10px;"></div>
 
   <h2>Wichtige Kenntnisnahme</h2>
   <div class="warnung">
