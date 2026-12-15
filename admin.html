@@ -91,6 +91,8 @@
     .brief .datum { position: absolute; right: 0; top: 83mm; }
     .brief .betreff { font-weight: 700; margin: 0 0 8mm 5mm; }
     .brief .text { margin-left: 5mm; white-space: pre-wrap; }
+    .brief.ohne .kopf { height: 45mm; }
+    .brief.ohne .datum { top: 34mm; }
   </style>
 </head>
 <body>
@@ -628,6 +630,7 @@
       '<h2>3. Erstellen</h2>' +
       '<div class="zeile"><button class="b grau" id="vVorschau">Vorschau</button>' +
       '<button class="b" id="vDrucken">Brief drucken / als PDF</button>' +
+      '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="vOhne"> Ohne Anschrift drucken (1 Blatt für Aushang/Tischvorlage)</label>' +
       '<button class="b gruen" id="vMail">E-Mail senden</button></div>' +
       '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). Im Druckdialog „Kopf- und Fußzeilen“ ausschalten; ' +
       'statt Drucker geht auch „Als PDF speichern“. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
@@ -671,6 +674,7 @@
       $('vBetreff').value = x ? x.betreff : '';
       $('vText').value = x ? x.text : '';
       $('vHinweis').textContent = x && x.hinweis ? 'Hinweis: ' + x.hinweis : '';
+      $('vOhne').checked = !!(x && /tagesordnung/i.test(x.name));
       zusatzfelder();
     };
     $('vWahl').addEventListener('change', ladeVorlage);
@@ -738,18 +742,20 @@
 
     /* Brief drucken */
     $('vDrucken').addEventListener('click', () => versuche(async () => {
-      const nrs = auswahl();
-      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra());
-      const ohneAdresse = r.briefe.filter(b => b.anschrift.length < 3).map(b => b.name);
+      const ohne = $('vOhne').checked;
+      if (!$('vText').value.trim()) throw new Error('Der Text ist leer.');
+      const nrs = ohne ? [] : auswahl();
+      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra(), ohne);
+      const ohneAdresse = ohne ? [] : r.briefe.filter(b => b.anschrift.length < 3).map(b => b.name);
       const warnung = [fehlendText(r.briefe), ohneAdresse.length ? 'Ohne vollständige Anschrift: ' + ohneAdresse.join(', ') : '']
         .filter(Boolean).join('\n\n');
       if (warnung && !confirm(warnung + '\n\nTrotzdem drucken?')) return;
       const logo = document.querySelector('header img');
       const logoHtml = logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
       $('druck').innerHTML = r.briefe.map(b =>
-        '<div class="brief"><div class="kopf">' + logoHtml +
-        '<div class="absender">' + esc(r.absender) + '</div>' +
-        '<div class="anschrift">' + b.anschrift.map(esc).join('<br>') + '</div>' +
+        '<div class="brief' + (ohne ? ' ohne' : '') + '"><div class="kopf">' + logoHtml +
+        (ohne ? '' : '<div class="absender">' + esc(r.absender) + '</div>' +
+        '<div class="anschrift">' + b.anschrift.map(esc).join('<br>') + '</div>') +
         '<div class="datum">' + esc(r.ort ? r.ort + ', ' : '') + esc(r.heute) + '</div></div>' +
         (b.betreff ? '<div class="betreff">' + esc(b.betreff) + '</div>' : '') +
         '<div class="text">' + esc(b.text) + '</div></div>').join('');
