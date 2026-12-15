@@ -34,6 +34,7 @@
     .liste { border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; }
     .eintrag { display: flex; gap: 12px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--rand); cursor: pointer; background: #fff; }
     .eintrag:last-child { border-bottom: 0; }
+    .eintrag.neu { background: #f1faf4; border-left: 4px solid var(--gruen); }
     .eintrag:hover { background: var(--blau-hell); }
     .eintrag .haupt { flex: 1; }
     .eintrag .neben { color: var(--grau); font-size: 13px; }
@@ -114,7 +115,7 @@
   </header>
   <nav>
     <button data-tab="offen" class="aktiv">Offen</button>
-    <button data-tab="eingaenge">Eingänge</button>
+    <button data-tab="eingaenge">Archiv</button>
     <button data-tab="mitglieder">Mitglieder</button>
     <button data-tab="listen">Listen</button>
     <button data-tab="vorlagen">Briefe &amp; Mails</button>
@@ -279,7 +280,7 @@
     meldung('');
     document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktiv', b.dataset.tab === t));
     if (t === 'offen') return versuche(zeigeOffen);
-    if (t === 'eingaenge') return versuche(() => zeigeEingaenge(false));
+    if (t === 'eingaenge') return versuche(() => zeigeEingaenge());
     if (t === 'mitglieder') return versuche(zeigeMitglieder);
     if (t === 'listen') return zeigeListen();
     if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
@@ -291,18 +292,19 @@
     const r = await rufe('adminUebersicht', token);
     papierUrl = r.papierUrl;
     $('wer').textContent = 'Angemeldet: ' + r.name;
-    const farbe = { Eingang: '', Probezeit: 'gruen', Nachweis: 'gelb', Versicherung: 'gelb', SEPA: 'gelb', DMFV: 'rot', Löschen: 'rot' };
+    const farbe = { Eingang: 'gruen', Probezeit: '', Nachweis: 'gelb', Versicherung: 'gelb', SEPA: 'gelb', DMFV: 'rot', Löschen: 'rot' };
     const hatVersicherung = r.offen.some(o => o.typ === 'Versicherung');
 
     let html = '<div class="zeile"><span class="chip gruen">' + r.anzahl.mitglieder + ' Mitglieder</span>' +
       '<span class="chip">' + r.anzahl.probezeit + ' in Probezeit</span>' +
       '<span class="chip gelb">' + r.anzahl.ausgetreten + ' ausgetreten</span></div>';
-    html += '<h2>Offen (' + r.offen.length + ')</h2>';
+    html += '<div class="zeile"><h2 style="margin:0;flex:1">Offen (' + r.offen.length + ')</h2>' +
+      '<button class="b" id="papier">Papierantrag erfassen</button></div>';
     if (hatVersicherung) {
       html += '<div class="zeile"><button class="b" id="versLinks">Versicherungsnachweis: Links an alle senden, denen er fehlt</button></div>';
     }
     html += r.offen.length ? '<div class="liste">' + r.offen.map((o, i) =>
-      '<div class="eintrag" data-i="' + i + '"><span class="chip ' + (farbe[o.typ] || '') + '">' + esc(o.typ) + '</span>' +
+      '<div class="eintrag' + (o.typ === 'Eingang' ? ' neu' : '') + '" data-i="' + i + '"><span class="chip ' + (farbe[o.typ] || '') + '">' + esc(o.typ === 'Eingang' ? 'Neu' : o.typ) + '</span>' +
       '<div class="haupt">' + esc(o.text) + '</div>' +
       (o.eingang ? '<span class="neben">' + esc(o.eingang) + '<br>' + esc(o.am) + '</span>' : '') +
       (o.typ === 'Löschen' ? '<button class="b rot" data-loeschen="' + i + '">Löschen</button>' : '') + '</div>'
@@ -322,6 +324,7 @@
       await zeigeOffen();
       meldung('Gelöscht.', 'ok');
     })));
+    $('papier').addEventListener('click', () => window.open(papierUrl, '_blank'));
     if (hatVersicherung) $('versLinks').addEventListener('click', () => versuche(async () => {
       if (!confirm('Allen Mitgliedern ohne Versicherungsnachweis für dieses Jahr einen persönlichen Link per E-Mail schicken?')) return;
       const x = await rufe('adminVersicherungslinksSenden', token);
@@ -329,24 +332,18 @@
     }));
   }
 
-  /* ---------- Eingänge ---------- */
-  async function zeigeEingaenge(alle) {
-    const liste = await rufe('adminEingaenge', token, alle);
-    let html = '<div class="zeile"><h2 style="margin:0;flex:1">' + (alle ? 'Alle Eingänge' : 'Neue Eingänge') + '</h2>' +
-      '<button class="b grau" id="alleUmschalten">' + (alle ? 'Nur neue zeigen' : 'Alle zeigen') + '</button>' +
-      '<button class="b" id="papier">Papierantrag erfassen</button></div>';
+  /* ---------- Archiv (erledigte Eingänge) ---------- */
+  // Neue Eingänge stehen in „Offen“ (grün). Hier nur Erledigtes zum Nachschauen.
+  async function zeigeEingaenge() {
+    const liste = (await rufe('adminEingaenge', token, true)).filter(e => e.status !== 'Neu');
+    let html = '<h2>Archiv – erledigte Eingänge (' + liste.length + ')</h2>';
     html += liste.length ? '<div class="liste">' + liste.map((e, i) =>
-      '<div class="eintrag" data-i="' + i + '"><span class="chip ' + (e.status === 'Neu' ? '' : e.status === 'Abgelehnt' ? 'rot' : 'gruen') + '">' + esc(e.status) + '</span>' +
+      '<div class="eintrag" data-i="' + i + '"><span class="chip ' + (e.status === 'Abgelehnt' ? 'rot' : 'gruen') + '">' + esc(e.status) + '</span>' +
       '<div class="haupt"><strong>' + esc(e.name) + '</strong> – ' + esc(e.art) +
       (e.hinweis ? '<div class="neben">' + esc(e.hinweis) + '</div>' : '') + '</div>' +
       '<span class="neben">' + esc(e.nr) + '<br>' + esc(e.am) + '</span></div>'
-    ).join('') + '</div>' : '<div class="leer">Keine Eingänge.</div>';
+    ).join('') + '</div>' : '<div class="leer">Noch nichts im Archiv.</div>';
     $('inhalt').innerHTML = html;
-    $('alleUmschalten').addEventListener('click', () => versuche(() => zeigeEingaenge(!alle)));
-    $('papier').addEventListener('click', async () => {
-      if (!papierUrl) { const r = await rufe('adminUebersicht', token); papierUrl = r.papierUrl; }
-      window.open(papierUrl, '_blank');
-    });
     document.querySelectorAll('[data-i]').forEach(el => el.addEventListener('click', () =>
       versuche(() => zeigeEingang(liste[Number(el.dataset.i)].nr))));
   }
