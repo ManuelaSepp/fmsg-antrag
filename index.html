@@ -1274,6 +1274,7 @@
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         a.textContent = titel;
+        nimmGithubDokument(titel, a);
         span.appendChild(a);
       } else {
         const strong = document.createElement('strong');
@@ -1737,9 +1738,27 @@
     if ($(id) && wert !== undefined && wert !== null) $(id).value = wert;
   }
 
+  // Auf der GitHub-Seite: Liegt das Dokument als PDF im Ordner „dokumente“,
+  // wird es von dort verlinkt statt aus Google Drive. Drive-Links scheitern am
+  // Handy oft an „Sie benötigen Zugriff“ (mehrere Google-Konten).
+  function dokumentDatei(name) {
+    return String(name || '').toLowerCase()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
+  }
+
+  function nimmGithubDokument(name, a) {
+    if (!window.FMSG_API || !window.fetch) return;
+    const datei = 'dokumente/' + dokumentDatei(name);
+    fetch(datei, { method: 'HEAD', cache: 'no-store' })
+      .then(r => { if (r.ok) a.href = datei; })
+      .catch(() => {});
+  }
+
   function wendeModusAn() {
     if (config.papierformularUrl && config.modus === 'neu') {
       $('papierLink').href = config.papierformularUrl;
+      nimmGithubDokument('Papierformular', $('papierLink'));
       show('papierHinweis', true);
     }
     if (config.kuendigungBis) {
