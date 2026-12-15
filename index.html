@@ -1738,20 +1738,22 @@
     if ($(id) && wert !== undefined && wert !== null) $(id).value = wert;
   }
 
-  // Auf der GitHub-Seite: Liegt das Dokument als PDF im Ordner „dokumente“,
-  // wird es von dort verlinkt statt aus Google Drive. Drive-Links scheitern am
-  // Handy oft an „Sie benötigen Zugriff“ (mehrere Google-Konten).
+  // Auf der GitHub-Seite: Liegt das Dokument im Ordner „dokumente“, wird es
+  // von dort verlinkt statt aus Google Drive (Drive scheitert am Handy oft an
+  // „Sie benötigen Zugriff“). Zuerst die lesbare HTML-Seite, sonst das PDF.
   function dokumentDatei(name) {
     return String(name || '').toLowerCase()
       .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '.pdf';
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   }
 
   function nimmGithubDokument(name, a) {
     if (!window.FMSG_API || !window.fetch) return;
-    const datei = 'dokumente/' + dokumentDatei(name);
-    fetch(datei, { method: 'HEAD', cache: 'no-store' })
-      .then(r => { if (r.ok) a.href = datei; })
+    const basis = 'dokumente/' + dokumentDatei(name);
+    const gibt = datei => fetch(datei, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? datei : '');
+    gibt(basis + '.html')
+      .then(d => d || gibt(basis + '.pdf'))
+      .then(d => { if (d) a.href = d; })
       .catch(() => {});
   }
 
