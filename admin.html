@@ -213,10 +213,10 @@
     });
   }
 
-  function herunterladen(name, text) {
+  function herunterladen(name, text, typ) {
     try {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+      a.href = URL.createObjectURL(new Blob([text], { type: typ || 'text/csv;charset=utf-8' }));
       a.download = name;
       document.body.appendChild(a);
       a.click();
@@ -407,7 +407,7 @@
     html += '<div id="bestandForm" class="box hidden"><div class="raster">' +
       '<div><label>Vorname</label><input id="bVorname"></div><div><label>Nachname</label><input id="bNachname"></div>' +
       '<div><label>E-Mail</label><input id="bEmail" type="email"></div><div><label>Eintritt</label><input id="bEintritt" type="date"></div>' +
-      '<div><label>Alte Mandatsreferenz (leer lassen = Mitgliedsnummer beim Abgleich)</label><input id="bMandat"></div></div>' +
+      '<div><label>Alte Mandatsreferenz (falls bekannt; neue = Mitgliedsnummer)</label><input id="bMandat"></div></div>' +
       '<div style="margin-top:10px"><button class="b" id="bSpeichern">Anlegen</button></div>' +
       '<div class="neben" style="margin-top:8px">Danach dem Mitglied einen Abgleich-Link schicken, damit es alle Angaben selbst ergänzt.</div></div>';
     html += '<div id="mListe" class="liste" style="margin-top:12px"></div>';
@@ -577,7 +577,10 @@
       '<div class="zeile" style="margin-top:8px"><button class="b" id="verteiler">Verteiler erstellen</button></div><div id="verteilerErg"></div>' +
       '<h2>Adressliste</h2><div class="zeile"><button class="b" id="adressen">Adressliste herunterladen (CSV)</button></div>' +
       '<h2>SEPA-Liste für den Kassier</h2><div class="neben">Name, IBAN, Mandatsreferenz und Jahresbetrag. Enthält Bankdaten – nur an den Kassier weitergeben.</div>' +
-      '<div class="zeile" style="margin-top:8px"><button class="b" id="sepa">SEPA-Liste herunterladen (CSV)</button></div><div id="csvErg"></div>';
+      '<div class="zeile" style="margin-top:8px"><button class="b" id="sepa">SEPA-Liste herunterladen (CSV)</button></div><div id="csvErg"></div>' +
+      '<h2>SEPA-Lastschriftdatei für den Beitragseinzug</h2><div class="neben">Erstellt eine Sammel-Lastschrift (XML) zum Hochladen im Onlinebanking. ' +
+      'Vorher Mitglieder und Beträge prüfen. Enthält Bankdaten – nur an den Kassier weitergeben.</div>' +
+      '<div class="zeile" style="margin-top:8px"><button class="b" id="sepaDatei">SEPA-Datei vorbereiten</button></div><div id="sepaErg"></div>';
 
     $('verteiler').addEventListener('click', () => versuche(async () => {
       const text = await rufe('adminVerteiler', token);
@@ -593,6 +596,86 @@
     });
     $('adressen').addEventListener('click', () => csv('adminAdressliste', 'FMSG Adressliste.csv'));
     $('sepa').addEventListener('click', () => csv('adminSepaListe', 'FMSG SEPA-Liste.csv'));
+    $('sepaDatei').addEventListener('click', () => versuche(() => zeigeSepaDatei()));
+  }
+
+  /* ---------- SEPA-Lastschriftdatei (pain.008) ---------- */
+  async function zeigeSepaDatei(jahr) {
+    const v = await rufe('adminSepaVorschau', token, jahr || '');
+    const ziel = $('sepaErg');
+    const euro = n => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
+    const hatAlte = v.posten.some(p => p.alteReferenz && p.alteReferenz !== p.mandatsreferenz);
+    let html = '<div class="box">';
+    if (v.fehler.length) {
+      html += '<div class="meldung fehler" style="display:block">' + v.fehler.map(esc).join('<br>') +
+        '<br>Bitte im Blatt Einstellungen (Bereich SEPA) eintragen und dann neu vorbereiten.</div>';
+    }
+    html += '<div class="raster">' +
+      '<div><label>Beitragsjahr</label><input id="sjJahr" type="number" min="2020" max="2100" value="' + esc(v.jahr) + '"></div>' +
+      '<div><label>Einzugsdatum (frühestens ' + esc(deDatum(v.fruehestesDatum)) + ')</label><input id="sjDatum" type="date" value="' + esc(v.fruehestesDatum) + '"></div>' +
+      '<div><label>Format</label><select id="sjFormat">' + v.formate.map(f =>
+        '<option' + (f === v.einstellungen.format ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></div>' +
+      '<div style="grid-column:1/-1"><label>Verwendungszweck ({Jahr}, {Verein}, {Mitgliedsnummer}, {Name})</label><input id="sjZweck" maxlength="200" value="' + esc(v.einstellungen.zweck) + '"></div>' +
+      '</div>' +
+      '<div class="neben" style="margin-top:8px">Vereinskonto: ' + esc(v.einstellungen.name || '–') + ', ' + esc(v.einstellungen.iban || '–') +
+      ' · Gläubiger-ID ' + esc(v.einstellungen.glaeubigerId || '–') + ' · Sequenz ' + esc(v.einstellungen.sequenz) +
+      (v.einstellungen.sammel ? ' · Sammelbuchung' : ' · Einzelbuchungen') + '</div>' +
+      '<div class="neben">Die Vorabinformation an die Mitglieder muss mindestens ' + esc(v.einstellungen.vorlaufTage) + ' Tage vor dem Einzug verschickt sein.</div>';
+    if (hatAlte) {
+      html += '<label style="margin-top:10px;display:flex;gap:8px;align-items:center;color:inherit"><input type="checkbox" id="sjAenderung" checked>' +
+        'Erster Einzug mit neuer Mandatsreferenz: alte Referenz als Änderung mitschicken (nach dem ersten Einzug Haken entfernen)</label>';
+    }
+    html += '<table class="info" style="margin-top:12px"><tr><td style="width:28px"><input type="checkbox" id="sjAlle"></td><td style="white-space:nowrap">Nr.</td><td>Name</td><td>IBAN</td><td>Mandat</td><td>Betrag €</td><td>Hinweis</td></tr>' +
+      v.posten.map((p, i) => {
+        const blockiert = p.probleme.filter(x => x !== 'Betrag nicht berechenbar');
+        const ok = !blockiert.length && p.betrag !== '' && Number(p.betrag) > 0;
+        return '<tr' + (blockiert.length ? ' style="color:#8a96a8"' : '') + '>' +
+          '<td style="width:28px"><input type="checkbox" class="sjWahl" data-i="' + i + '"' + (ok ? ' checked' : '') + (blockiert.length ? ' disabled' : '') + '></td>' +
+          '<td style="white-space:nowrap">' + esc(p.nr) + '</td><td>' + esc(p.name) + (p.status === 'Probezeit' ? ' <span class="chip gelb">Probezeit</span>' : '') + '</td>' +
+          '<td>' + esc(p.iban || '–') + '</td><td>' + esc(p.mandatsreferenz || '–') + (p.mandatsdatum ? '<div class="neben">' + esc(p.mandatsdatum) + '</div>' : '') +
+          (p.alteReferenz && p.alteReferenz !== p.mandatsreferenz ? '<div class="neben">alt: ' + esc(p.alteReferenz) + '</div>' : '') + '</td>' +
+          '<td><input class="sjBetrag" data-i="' + i + '" style="width:90px" inputmode="decimal" value="' + esc(p.betrag === '' ? '' : String(p.betrag).replace('.', ',')) + '"' + (blockiert.length ? ' disabled' : '') + '></td>' +
+          '<td class="neben">' + esc(p.probleme.join(', ')) + '</td></tr>';
+      }).join('') + '</table>' +
+      '<div class="zeile" style="margin-top:12px"><strong id="sjSumme"></strong></div>' +
+      '<div class="zeile"><button class="b gruen" id="sjErstellen"' + (v.fehler.length ? ' disabled' : '') + '>SEPA-Datei erstellen und herunterladen</button></div>' +
+      '<div id="sjFertig"></div></div>';
+    ziel.innerHTML = html;
+
+    const betragVon = el => Number(String(el.value || '').replace(/\s/g, '').replace('€', '').replace(',', '.'));
+    const gewaehlt = () => Array.from(document.querySelectorAll('.sjWahl')).filter(c => c.checked).map(c => {
+      const i = Number(c.dataset.i);
+      return { nr: v.posten[i].nr, betrag: betragVon(document.querySelector('.sjBetrag[data-i="' + i + '"]')), name: v.posten[i].name };
+    });
+    const summe = () => {
+      const g = gewaehlt();
+      const s = g.reduce((a, x) => a + (x.betrag > 0 ? x.betrag : 0), 0);
+      $('sjSumme').textContent = g.length + ' Lastschriften, zusammen ' + euro(s);
+    };
+    ziel.querySelectorAll('.sjWahl, .sjBetrag').forEach(el => el.addEventListener('input', summe));
+    $('sjAlle').addEventListener('change', () => {
+      ziel.querySelectorAll('.sjWahl:not(:disabled)').forEach(c => { c.checked = $('sjAlle').checked; });
+      summe();
+    });
+    $('sjJahr').addEventListener('change', () => versuche(() => zeigeSepaDatei($('sjJahr').value)));
+    summe();
+
+    $('sjErstellen').addEventListener('click', () => versuche(async () => {
+      const g = gewaehlt();
+      if (!g.length) { meldung('Bitte mindestens ein Mitglied auswählen.', 'fehler'); return; }
+      const falsch = g.filter(x => !(x.betrag > 0));
+      if (falsch.length) { meldung('Betrag fehlt oder ist ungültig: ' + falsch.map(x => x.name).join(', '), 'fehler'); return; }
+      const r = await rufe('adminSepaDatei', token, {
+        jahr: $('sjJahr').value, datum: $('sjDatum').value, format: $('sjFormat').value, zweck: $('sjZweck').value,
+        aenderungshinweis: $('sjAenderung') ? $('sjAenderung').checked : false,
+        auswahl: g.map(x => ({ nr: x.nr, betrag: x.betrag }))
+      });
+      herunterladen(r.dateiname, r.xml, 'application/xml;charset=utf-8');
+      $('sjFertig').innerHTML = '<div class="meldung ok" style="display:block">' + esc(r.anzahl) + ' Lastschriften über ' + esc(euro(r.summe)) +
+        ' – Datei „' + esc(r.dateiname) + '“ erstellt. Im Onlinebanking unter SEPA-Datei / Sammellastschrift hochladen.</div>' +
+        '<div class="neben">Falls kein Download startet: Text kopieren, in eine Textdatei mit Endung .xml einfügen.</div><textarea id="sjXml" readonly></textarea>';
+      $('sjXml').value = r.xml;
+    }));
   }
 
   /* ---------- Briefe & Mails aus Vorlagen ---------- */
