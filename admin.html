@@ -397,11 +397,19 @@
       '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option>Ausgetreten</option></select>' +
       '<button class="b grau" id="neuBestand">Bestandsmitglied anlegen</button>' +
       '<button class="b grau" id="importOeffnen">Liste importieren</button>' +
-      '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button></div>';
+      '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button>' +
+      '<button class="b rot" id="testOeffnen">Testdaten löschen</button></div>';
+    html += '<div id="testForm" class="box hidden"><strong>Testdaten löschen (nur vor dem Start)</strong>' +
+      '<div class="neben" style="margin:6px 0">Leert die Blätter Mitglieder, Eingänge und Protokoll, legt die Ordner der Test-Anträge in den Papierkorb und macht alle verschickten Links ungültig. ' +
+      'Einstellungen und Vorlagen bleiben. Vorher wird automatisch eine Sicherungskopie der Tabelle im App-Ordner angelegt. Nach dem Bestandsimport ist das gesperrt.</div>' +
+      '<div class="zeile"><button class="b grau" id="testZaehlen">Was würde gelöscht?</button></div><div id="testErg"></div></div>';
     html += '<div id="importForm" class="box hidden"><strong>Bestandsliste einfügen</strong>' +
-      '<div class="neben" style="margin:6px 0">Aus Excel kopieren: Spalten <b>Vorname, Nachname, E-Mail, Eintritt</b> (Jahr wie 1998 oder Datum TT.MM.JJJJ). ' +
-      'Die Nummern werden nach Eintritt vergeben, die ältesten zuerst, innerhalb eines Jahres alphabetisch nach Nachname.</div>' +
-      '<textarea id="importText" placeholder="Max\tMuster\tmax@beispiel.de\t01.03.1998"></textarea>' +
+      '<div class="neben" style="margin:6px 0">1. Vorlage herunterladen und in Excel öffnen. 2. Alte Daten spaltenweise hineinkopieren (nicht benötigte Spalten leer lassen, Kopfzeile behalten). ' +
+      '3. Alles markieren (Strg+A), kopieren und hier einfügen. 4. Vorschau prüfen, dann Importieren.<br>' +
+      'Eintritt als Datum TT.MM.JJJJ oder nur Jahr (dann 01.01. + „genaues Datum unbekannt“). Die Nummern werden nach Eintrittsjahr vergeben, innerhalb eines Jahres nach Nachname, Vorname. ' +
+      'Die alte Mandatsreferenz kommt in die Spalte „Alte Mandatsreferenz“.</div>' +
+      '<div class="zeile" style="margin-bottom:6px"><button class="b grau" id="importVorlage">Vorlage herunterladen (Excel/CSV)</button></div>' +
+      '<textarea id="importText" placeholder="Hier die Tabelle mit Kopfzeile einfügen"></textarea>' +
       '<div class="zeile" style="margin-top:8px"><button class="b grau" id="importVorschau">Vorschau</button>' +
       '<button class="b gruen" id="importSpeichern" disabled>Importieren</button></div><div id="importErg"></div></div>';
     html += '<div id="bestandForm" class="box hidden"><div class="raster">' +
@@ -433,7 +441,7 @@
       $('importErg').innerHTML =
         (r.fehler.length ? '<div class="box" style="background:var(--gelb)">' + r.fehler.map(esc).join('<br>') + '</div>' : '') +
         '<table class="info" style="margin-top:8px">' + r.mitglieder.map(m =>
-          '<tr><td>' + esc(m.nr) + '</td><td>' + esc(m.name) + '<div class="neben">' + esc([m.email, m.eintritt].filter(Boolean).join(' · ')) + '</div></td></tr>').join('') + '</table>';
+          '<tr><td>' + esc(m.nr) + '</td><td>' + esc(m.name) + '<div class="neben">' + esc([m.eintritt, m.email, m.mehr].filter(Boolean).join(' · ')) + '</div></td></tr>').join('') + '</table>';
     };
     $('importVorschau').addEventListener('click', () => versuche(async () => {
       const r = await rufe('adminImport', token, $('importText').value, true);
@@ -446,6 +454,24 @@
       const r = await rufe('adminImport', token, $('importText').value, false);
       await zeigeMitglieder();
       meldung(r.mitglieder.length + ' Mitglieder importiert.', 'ok');
+    }));
+    $('importVorlage').addEventListener('click', () => versuche(async () => {
+      herunterladen('FMSG Bestand Vorlage.csv', await rufe('adminImportVorlage', token));
+    }));
+    $('testOeffnen').addEventListener('click', () => $('testForm').classList.toggle('hidden'));
+    $('testZaehlen').addEventListener('click', () => versuche(async () => {
+      const r = await rufe('adminTestdatenLoeschen', token, '');
+      const a = r.anzahl;
+      $('testErg').innerHTML = '<div class="box" style="background:var(--gelb);margin-top:8px">Es würden gelöscht: ' +
+        a.mitglieder + ' Mitglieder, ' + a.eingaenge + ' Eingänge, ' + a.protokoll + ' Protokollzeilen, ' + a.ordner + ' Ordner (Papierkorb), ' + a.links + ' Links.</div>' +
+        '<label>Zum Bestätigen LÖSCHEN eintippen</label><input id="testWort" autocomplete="off">' +
+        '<div class="zeile" style="margin-top:8px"><button class="b rot" id="testLoeschen">Endgültig löschen</button></div>';
+      $('testLoeschen').addEventListener('click', () => versuche(async () => {
+        if ($('testWort').value.trim().toUpperCase() !== 'LÖSCHEN') { meldung('Bitte LÖSCHEN eintippen.', 'fehler'); return; }
+        const e = await rufe('adminTestdatenLoeschen', token, $('testWort').value);
+        await zeigeMitglieder();
+        meldung('Testdaten gelöscht. Sicherungskopie liegt im App-Ordner in Google Drive.', 'ok');
+      }));
     }));
     $('abgleichAlle').addEventListener('click', () => versuche(async () => {
       if (!confirm('Allen Mitgliedern ohne Abgleich jetzt ihren persönlichen Abgleich-Link per E-Mail schicken?')) return;
