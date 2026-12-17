@@ -1368,6 +1368,26 @@
     if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
     setTimeout(() => window.print(), 100);
   }
+  /* Nach dem Drucken: Knopf, um genau diese Fassung als PDF in den JHV-Ordner zu legen
+     (ersetzt eine frühere Fassung derselben Art). */
+  function jhvAblageAnbieten(jahr, art, html) {
+    const box = $('jAblage');
+    if (!box) return;
+    box.innerHTML = '<div class="box" style="background:#f3f8ff;margin-bottom:12px">' + esc(art) + ' ' + esc(jahr) + ' gedruckt. Ist das die endgültige Fassung? ' +
+      '<button class="b gruen" id="jAblegen">Fertig: in Drive ablegen (JHV/' + esc(jahr) + ')</button> ' +
+      '<button class="b grau" id="jAblageNein">Nein</button></div>';
+    $('jAblageNein').addEventListener('click', () => { box.innerHTML = ''; });
+    $('jAblegen').addEventListener('click', () => versuche(async () => {
+      const css = Array.from(document.querySelectorAll('style')).map(x => x.textContent).join('\n');
+      const x = await rufe('adminJhvPdfAblegen', token, jahr, art, html, css);
+      box.innerHTML = '';
+      if (x && x.dateien) {
+        const liste = $('jDokListe');
+        if (liste) liste.innerHTML = x.dateien.map(f => '<div><a href="' + esc(sicherUrl(f.url)) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a> <span class="neben">' + esc(f.am) + '</span></div>').join('');
+      }
+      meldung(art + ' als PDF im JHV-Ordner abgelegt' + (x.ersetzt ? ' (frühere Fassung ersetzt).' : '.'), 'ok');
+    }));
+  }
   function logoHtml() {
     const logo = document.querySelector('header img');
     return logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
@@ -1391,7 +1411,7 @@
     let html = '<div class="zeile jahre">' + jahre.map(x =>
       '<button class="jahr' + (x.jahr === j.jahr ? ' aktiv' : '') + '" data-jahr="' + x.jahr + '">JHV ' + x.jahr +
       (x.datum ? '<span>' + esc(x.datum) + '</span>' : '<span>noch nicht gespeichert</span>') + '</button>').join('') +
-      '<button class="b grau" id="jNeu">+ Neues Jahr</button></div>';
+      '<button class="b grau" id="jNeu">+ Neues Jahr</button></div><div id="jAblage"></div>';
 
     const fristen = '<div id="jFristen" style="grid-column:1/-1"></div>';
     const termin = '<div class="k s1"><h3>Termin &amp; Fristen</h3><div class="in">' +
@@ -1543,8 +1563,10 @@
     $('jToDruck').addEventListener('click', () => versuche(async () => {
       const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}' };
       const w = werte();
-      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>');
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>';
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Tagesordnung', h);
     }));
 
     /* Anwesenheitsliste */
@@ -1558,12 +1580,14 @@
       const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td><td>' + esc(m.nr) + '</td>' +
         '<td>' + (m.volljaehrig ? 'ja' : 'nein (u. 18)') + '</td><td></td></tr>').join('');
       const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td></td><td>Gast</td><td>nein</td><td></td></tr>').join('');
-      await drucken('<div class="anwliste">' + logoHtml() +
+      const h = ('<div class="anwliste">' + logoHtml() +
         '<h1>Anwesenheitsliste</h1><div class="unterkopf">Jahreshauptversammlung ' + esc(d.vereinsname) + '<br>' +
         esc(w['Datum der Versammlung']) + ', ' + esc(w['Uhrzeit']) + ' Uhr · ' + esc(w['Ort der Versammlung']) + '</div>' +
         '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17)</div>' +
         '<table><thead><tr><th>#</th><th>Name</th><th>Mitglied-Nr.</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
         zeilen + gaeste + '</tbody></table></div>');
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Anwesenheitsliste', h);
     }));
 
     /* Dokumente */
@@ -1594,8 +1618,10 @@
     $('jProtDruck').addEventListener('click', () => versuche(async () => {
       const v = vorlage('protokoll');
       const titel = fuelle(v ? v.betreff : 'Protokoll der Jahreshauptversammlung am {Datum der Versammlung}', werte());
-      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>');
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>';
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Protokoll', h);
     }));
 
     /* Vorlagen bearbeiten */
