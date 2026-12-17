@@ -240,6 +240,7 @@
     <button data-tab="offen" class="aktiv">Offen</button>
     <button data-tab="eingaenge">Archiv</button>
     <button data-tab="mitglieder">Mitglieder</button>
+    <button data-tab="verstorbene">Verstorbene</button>
     <button data-tab="listen">Listen</button>
     <button data-tab="vorlagen">Briefe &amp; Mails</button>
     <button data-tab="jhv">JHV</button>
@@ -524,6 +525,7 @@
     if (t === 'offen') return versuche(zeigeOffen);
     if (t === 'eingaenge') return versuche(() => zeigeEingaenge());
     if (t === 'mitglieder') return versuche(zeigeMitglieder);
+    if (t === 'verstorbene') return versuche(zeigeVerstorbene);
     if (t === 'listen') return zeigeListen();
     if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
     if (t === 'protokoll') return versuche(() => zeigeProtokoll());
@@ -691,12 +693,28 @@
   }
   window.addEventListener('scroll', vorschauWeg, { passive: true });
 
+  /* ---------- Verstorbene (eigene Seite) ---------- */
+  async function zeigeVerstorbene() {
+    mitgliederCache = await rufe('adminMitglieder', token);
+    const tag = d => String(d || '').split('.').reverse().join('');
+    const liste = mitgliederCache.filter(m => m.status === 'Verstorben')
+      .sort((a, b) => tag(b.vorschau && b.vorschau.austritt) < tag(a.vorschau && a.vorschau.austritt) ? -1 : 1);
+    $('inhalt').innerHTML = '<h2>Verstorbene Mitglieder</h2>' +
+      '<div class="neben" style="margin-bottom:10px">Eintragen über das Mitglied: „Verstorben eintragen“. Sie bekommen keine Mails und keinen Einzug mehr und stehen in keiner Liste.</div>' +
+      '<div class="liste">' + (liste.length ? liste.map(m =>
+        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip grau">✝</span>' +
+        '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' +
+        esc(['Mitglied seit ' + (m.eintritt || '?'), m.vorschau && m.vorschau.austritt ? 'verstorben am ' + m.vorschau.austritt : ''].filter(Boolean).join(' · ')) +
+        '</div></div><span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Einträge.</div>') + '</div>';
+    document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => versuche(() => zeigeMitglied(el.dataset.nr))));
+  }
+
   async function zeigeMitglieder(frisch) {
     /* Schon einmal geladen? Dann Liste sofort zeigen und im Hintergrund auffrischen. */
     const sofort = frisch !== true && mitgliederCache.length > 0;
     if (!sofort) mitgliederCache = await rufe('adminMitglieder', token);
     let html = '<div class="zeile"><input id="suche" placeholder="Suchen: Name, Ort, E-Mail …" style="flex:1;min-width:200px">' +
-      '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option value="Ausgetreten">Ausgetreten / verstorben</option><option>Verstorben</option></select>' +
+      '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option>Ausgetreten</option></select>' +
       '<button class="b grau" id="neuBestand">Bestandsmitglied anlegen</button>' +
       '<button class="b grau" id="importOeffnen">Liste importieren</button>' +
       '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button>' +
@@ -727,7 +745,7 @@
       const q = $('suche').value.toLowerCase();
       const f = $('statusFilter').value;
       const treffer = mitgliederCache.filter(m =>
-        (f === 'Ausgetreten' ? ausgeschieden(m.status) : f ? m.status === f : !ausgeschieden(m.status)) &&
+        m.status !== 'Verstorben' && (f ? m.status === f : !ausgeschieden(m.status)) &&
         (!q || [m.name, m.ort, m.email, m.nr].join(' ').toLowerCase().indexOf(q) !== -1));
       $('mListe').innerHTML = treffer.length ? treffer.map(m =>
         '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span>' +
@@ -1144,7 +1162,7 @@
       const a = b.dataset.auswahl;
       gewaehlt.clear();
       alle.forEach(m => {
-        if ((a === 'aktuell' && !ausgeschieden(m.status)) || (a === 'Ausgetreten' ? ausgeschieden(m.status) : m.status === a)) gewaehlt.add(m.nr);
+        if ((a === 'aktuell' && !ausgeschieden(m.status)) || m.status === a) gewaehlt.add(m.nr);
       });
       renderEmpf();
     }));
