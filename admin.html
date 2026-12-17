@@ -95,6 +95,15 @@
     .login { max-width: 380px; margin: 60px auto; background: #fff; border: 1px solid var(--rand); border-radius: 14px; padding: 24px; }
     .login input { width: 100%; margin: 10px 0 14px; }
     .zurueck { margin-bottom: 14px; }
+    /* Passwort ändern */
+    .pw-hinter { position: fixed; inset: 0; background: rgba(36,50,71,.25); display: flex; align-items: flex-start; justify-content: center; padding: 60px 14px; z-index: 20; overflow: auto; }
+    .pw-box { width: 100%; max-width: 400px; background: #fff; border: 1px solid #d3e2f2; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 30px rgba(36,50,71,.12); }
+    .pw-box h2 { margin: 0; padding: 10px 16px; font-size: 16px; background: #dce9f7; color: #1f4e7a; }
+    .pw-box .pw-in { padding: 14px 16px 16px; }
+    .pw-box input { width: 100%; margin-bottom: 10px; }
+    .pw-box .pw-text { font-size: 14px; margin: 0 0 12px; line-height: 1.4; }
+    .pw-box .pw-tipp { font-size: 12.5px; color: var(--grau); margin: -4px 0 12px; }
+    .pw-box .pw-knoepfe { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
     .box { border: 1px solid var(--rand); border-radius: 10px; padding: 14px; margin-top: 12px; background: #fbfcfe; }
     a { color: var(--blau); }
     .laden { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; align-items: center; justify-content: center; font-weight: 700; z-index: 10; }
@@ -141,6 +150,7 @@
     <img src="logo.png" alt="FMSG Aschheim e.V.">
     <h1>FMSG Verwaltung</h1>
     <span id="wer" class="neben"></span>
+    <button class="b grau" id="pwAendernKnopf">Passwort ändern</button>
     <button class="b grau" id="abmelden">Abmelden</button>
   </header>
   <nav>
@@ -156,6 +166,27 @@
       <div id="inhalt"></div>
     </div>
   </main>
+</div>
+
+<div id="pwDialog" class="pw-hinter hidden">
+  <div class="pw-box" role="dialog" aria-modal="true" aria-labelledby="pwTitel">
+    <h2 id="pwTitel">Passwort ändern</h2>
+    <div class="pw-in">
+      <p id="pwText" class="pw-text"></p>
+      <label for="pwAlt" id="pwAltLabel">Bisheriges Passwort</label>
+      <input id="pwAlt" type="password" autocomplete="current-password">
+      <label for="pwNeu">Neues Passwort</label>
+      <input id="pwNeu" type="password" autocomplete="new-password">
+      <p class="pw-tipp">Mindestens 10 Zeichen. Tipp: ein kurzer Satz ist leicht zu merken.</p>
+      <label for="pwNeu2">Neues Passwort wiederholen</label>
+      <input id="pwNeu2" type="password" autocomplete="new-password">
+      <div id="pwMeldung" class="meldung"></div>
+      <div class="pw-knoepfe">
+        <button class="b speichern" id="pwSpeichern">Passwort speichern</button>
+        <button class="b grau" id="pwAbbrechen">Abbrechen</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="druck"></div>
@@ -233,11 +264,12 @@
     return serverRuf(fn, args).then(r => { laden(false); return r; }, e => {
       laden(false);
       if (/Sitzung abgelaufen/.test(fehlerText(e))) abmelden(true);
+      else if (/zuerst ein eigenes Passwort/.test(fehlerText(e))) { pwDialog(true); e.stumm = true; }
       throw e;
     });
   }
   async function versuche(fn) {
-    try { await fn(); } catch (e) { meldung(fehlerText(e), 'fehler'); }
+    try { await fn(); } catch (e) { if (!e.stumm) meldung(fehlerText(e), 'fehler'); }
   }
 
   function datei64(file) {
@@ -277,7 +309,8 @@
       token = r.token;
       try { sessionStorage.setItem('fmsgToken', token); } catch (e) { /* ohne Speicher */ }
       $('pw').value = '';
-      start();
+      if (r.passwortAendern) { $('loginSeite').classList.add('hidden'); $('app').classList.remove('hidden'); pwDialog(true, r.name); }
+      else start();
     } catch (e) {
       lm.className = 'meldung fehler';
       lm.textContent = fehlerText(e);
@@ -288,6 +321,7 @@
     if (token && !abgelaufen) serverRuf('adminLogout', [token]).catch(() => {});
     token = '';
     try { sessionStorage.removeItem('fmsgToken'); } catch (e) { /* egal */ }
+    $('pwDialog').classList.add('hidden');
     $('app').classList.add('hidden');
     $('loginSeite').classList.remove('hidden');
     if (abgelaufen) { $('loginMeldung').className = 'meldung fehler'; $('loginMeldung').textContent = 'Sitzung abgelaufen. Bitte neu anmelden.'; }
@@ -308,6 +342,44 @@
       $('loginSeite').insertBefore(l, $('loginSeite').firstChild);
     }
   })();
+  /* ---------- Passwort ändern ----------
+     pflicht = nach Anmeldung mit Start-Passwort: kein Abbrechen, erst danach geht es weiter. */
+  let pwPflicht = false;
+  function pwDialog(pflicht, name) {
+    pwPflicht = !!pflicht;
+    ['pwAlt', 'pwNeu', 'pwNeu2'].forEach(id => { $(id).value = ''; });
+    $('pwMeldung').className = 'meldung';
+    $('pwAltLabel').textContent = pwPflicht ? 'Start-Passwort (das du gerade eingegeben hast)' : 'Bisheriges Passwort';
+    $('pwText').textContent = pwPflicht
+      ? 'Willkommen' + (name ? ', ' + name : '') + '! Bitte wähle jetzt dein eigenes Passwort. Gespeichert wird es nur verschlüsselt, niemand sonst kann es lesen – auch nicht in den Einstellungen.'
+      : 'Dein neues Passwort wird nur verschlüsselt gespeichert. Niemand sonst kann es lesen.';
+    $('pwAbbrechen').classList.toggle('hidden', pwPflicht);
+    $('pwDialog').classList.remove('hidden');
+    $('pwAlt').focus();
+  }
+  async function pwSpeichern() {
+    const pm = $('pwMeldung');
+    pm.className = 'meldung';
+    if ($('pwNeu').value !== $('pwNeu2').value) { pm.className = 'meldung fehler'; pm.textContent = 'Die beiden neuen Passwörter sind nicht gleich.'; return; }
+    if ($('pwNeu').value.length < 10) { pm.className = 'meldung fehler'; pm.textContent = 'Das neue Passwort braucht mindestens 10 Zeichen.'; return; }
+    try {
+      await rufe('adminPasswortAendern', token, $('pwAlt').value, $('pwNeu').value, $('pwNeu2').value);
+      const warPflicht = pwPflicht;
+      $('pwDialog').classList.add('hidden');
+      pwPflicht = false;
+      if (warPflicht) zeigeTab('offen');
+      meldung('Dein Passwort ist geändert. Ab jetzt meldest du dich mit dem neuen an.', 'ok');
+    } catch (e) {
+      if (!token) return;
+      pm.className = 'meldung fehler';
+      pm.textContent = fehlerText(e);
+    }
+  }
+  $('pwAendernKnopf').addEventListener('click', () => pwDialog(false));
+  $('pwSpeichern').addEventListener('click', pwSpeichern);
+  $('pwAbbrechen').addEventListener('click', () => { if (!pwPflicht) $('pwDialog').classList.add('hidden'); });
+  $('pwNeu2').addEventListener('keydown', e => { if (e.key === 'Enter') pwSpeichern(); });
+
   $('loginKnopf').addEventListener('click', anmelden);
   $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') anmelden(); });
   $('abmelden').addEventListener('click', () => { if (verlassenOk()) abmelden(false); });
