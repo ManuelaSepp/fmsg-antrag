@@ -298,6 +298,7 @@
   }
   window.addEventListener('beforeunload', e => { if (ungespeichert) { e.preventDefault(); e.returnValue = ''; } });
   let mitgliederCache = [];
+  let navListe = [];   /* Reihenfolge der zuletzt angezeigten Liste für ◀ Voriges / Nächstes ▶ */
 
   const ARTEN = {
     'Versicherung': 'Versicherungsnachweis',
@@ -706,7 +707,7 @@
         '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' +
         esc(['Mitglied seit ' + (m.eintritt || '?'), m.vorschau && m.vorschau.austritt ? 'verstorben am ' + m.vorschau.austritt : ''].filter(Boolean).join(' · ')) +
         '</div></div><span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Einträge.</div>') + '</div>';
-    document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => versuche(() => zeigeMitglied(el.dataset.nr))));
+    document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => { navListe = liste.map(m => String(m.nr)); versuche(() => zeigeMitglied(el.dataset.nr)); }));
   }
 
   async function zeigeMitglieder(frisch) {
@@ -752,7 +753,7 @@
         '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('[data-nr]').forEach(el => {
-        el.addEventListener('click', () => { vorschauWeg(); versuche(() => zeigeMitglied(el.dataset.nr)); });
+        el.addEventListener('click', () => { vorschauWeg(); navListe = treffer.map(m => String(m.nr)); versuche(() => zeigeMitglied(el.dataset.nr)); });
         el.addEventListener('mouseenter', () => vorschauZeigen(el));
         el.addEventListener('mouseleave', vorschauWeg);
       });
@@ -827,7 +828,14 @@
     const r = vorab || await rufe('adminMitglied', token, nr, true);
     const w = r.werte;
     const name = [w.Vorname, w.Nachname].filter(Boolean).join(' ');
-    let html = '<button class="b grau zurueck" id="zurueck">← Zurück</button>';
+    const pos = navListe.indexOf(String(nr));
+    let html = '<div class="zeile" style="margin-bottom:14px"><button class="b grau" id="zurueck">← Zur Liste</button>';
+    if (pos !== -1 && navListe.length > 1) {
+      html += '<span style="flex:1"></span><button class="b grau" id="navVor"' + (pos === 0 ? ' disabled' : '') + '>◀ Voriges</button>' +
+        '<span class="neben">' + (pos + 1) + ' von ' + navListe.length + '</span>' +
+        '<button class="b grau" id="navNach"' + (pos === navListe.length - 1 ? ' disabled' : '') + '>Nächstes ▶</button>';
+    }
+    html += '</div>';
     html += '<h2>' + esc(name) + ' <span class="chip">' + esc(w['Mitglied-Nr.']) + '</span> <span class="chip ' +
       chipFarbe(w.Status) + '">' + esc(w.Status) + '</span></h2>';
 
@@ -939,6 +947,12 @@
     };
     document.querySelectorAll('[data-feld]').forEach(el => { el.addEventListener('input', zeigeStand); el.addEventListener('change', zeigeStand); });
     $('zurueck').addEventListener('click', () => { if (verlassenOk()) zeigeTab(tab); });
+    const blaettern = schritt => {
+      const ziel = navListe[pos + schritt];
+      if (ziel && verlassenOk()) versuche(() => zeigeMitglied(ziel));
+    };
+    if ($('navVor')) $('navVor').addEventListener('click', () => blaettern(-1));
+    if ($('navNach')) $('navNach').addEventListener('click', () => blaettern(1));
     $('ausVorlage').addEventListener('click', () => {
       if (!verlassenOk()) return;
       tab = 'vorlagen';
