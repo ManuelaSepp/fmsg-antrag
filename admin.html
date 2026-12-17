@@ -205,7 +205,8 @@
     m.textContent = text || '';
     if (text) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  function laden(an) { $('laden').classList.toggle('aktiv', !!an); }
+  let laufend = 0; /* mehrere Aufrufe gleichzeitig: Anzeige erst aus, wenn alle fertig */
+  function laden(an) { laufend = Math.max(0, laufend + (an ? 1 : -1)); $('laden').classList.toggle('aktiv', laufend > 0); }
   function fehlerText(e) { return (e && e.message) ? e.message : String(e || 'Unbekannter Fehler'); }
 
   /* Serveraufruf ohne Ladeanzeige. In der Google-App über google.script.run,
@@ -429,8 +430,10 @@
   }
 
   /* ---------- Mitglieder ---------- */
-  async function zeigeMitglieder() {
-    mitgliederCache = await rufe('adminMitglieder', token);
+  async function zeigeMitglieder(frisch) {
+    /* Schon einmal geladen? Dann Liste sofort zeigen und im Hintergrund auffrischen. */
+    const sofort = frisch !== true && mitgliederCache.length > 0;
+    if (!sofort) mitgliederCache = await rufe('adminMitglieder', token);
     let html = '<div class="zeile"><input id="suche" placeholder="Suchen: Name, Ort, E-Mail …" style="flex:1;min-width:200px">' +
       '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option>Ausgetreten</option></select>' +
       '<button class="b grau" id="neuBestand">Bestandsmitglied anlegen</button>' +
@@ -471,6 +474,7 @@
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => versuche(() => zeigeMitglied(el.dataset.nr))));
     };
+    const mListe = $('mListe');
     $('suche').addEventListener('input', render);
     $('statusFilter').addEventListener('change', render);
     $('neuBestand').addEventListener('click', () => $('bestandForm').classList.toggle('hidden'));
@@ -490,7 +494,7 @@
     $('importSpeichern').addEventListener('click', () => versuche(async () => {
       if (!confirm('Jetzt importieren?')) return;
       const r = await rufe('adminImport', token, $('importText').value, false);
-      await zeigeMitglieder();
+      await zeigeMitglieder(true);
       meldung(r.mitglieder.length + ' Mitglieder importiert.', 'ok');
     }));
     $('importVorlage').addEventListener('click', () => versuche(async () => {
@@ -507,7 +511,7 @@
       $('testLoeschen').addEventListener('click', () => versuche(async () => {
         if ($('testWort').value.trim().toUpperCase() !== 'LÖSCHEN') { meldung('Bitte LÖSCHEN eintippen.', 'fehler'); return; }
         const e = await rufe('adminTestdatenLoeschen', token, $('testWort').value);
-        await zeigeMitglieder();
+        await zeigeMitglieder(true);
         meldung('Testdaten gelöscht. Sicherungskopie liegt im App-Ordner in Google Drive.', 'ok');
       }));
     }));
@@ -521,14 +525,23 @@
         vorname: $('bVorname').value, nachname: $('bNachname').value, email: $('bEmail').value,
         eintritt: $('bEintritt').value, mandatsreferenz: $('bMandat').value
       });
+      mitgliederCache = [];
       await zeigeMitglied(r.nr);
       meldung('Angelegt als ' + r.nr + '.', 'ok');
     }));
     render();
+    if (sofort) {
+      const neu = await rufe('adminMitglieder', token);
+      mitgliederCache = neu;
+      if (mListe.isConnected) render();
+    }
   }
 
-  async function zeigeMitglied(nr) {
-    const r = await rufe('adminMitglied', token, nr);
+  async function zeigeMitglied(nr, vorab) {
+    /* Dateiliste (Google Drive, langsam) gleichzeitig holen und später einsetzen. */
+    const dateienHolen = vorab && vorab.dateien ? Promise.resolve(vorab.dateien) : serverRuf('adminMitgliedDateien', [token, nr]);
+    dateienHolen.catch(() => {});
+    const r = vorab || await rufe('adminMitglied', token, nr, true);
     const w = r.werte;
     const name = [w.Vorname, w.Nachname].filter(Boolean).join(' ');
     let html = '<button class="b grau zurueck" id="zurueck">← Zurück</button>';
@@ -603,13 +616,24 @@
 
     /* Dateien (eingeklappt) */
     const ordnerLink = w.Ordner ? '<div style="margin-top:6px"><a href="' + esc(sicherUrl(w.Ordner)) + '" target="_blank" rel="noopener">Ordner in Drive öffnen</a></div>' : '';
-    html += '<details class="klapp"><summary>Dateien (' + r.dateien.length + ')' +
-      (r.dateien.length ? ' <span class="neben">– zuletzt ' + esc(r.dateien.map(d => d.am).sort((x, y) => String(x).split('.').reverse().join('') < String(y).split('.').reverse().join('') ? 1 : -1)[0]) + '</span>' : '') + '</summary><div class="klapp-in">' +
-      (r.dateien.length ? r.dateien.map(d =>
-        '<div><a href="' + esc(sicherUrl(d.url)) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a> <span class="neben">' + esc(d.am) + '</span></div>').join('') : '<div class="leer">Noch keine Dateien.</div>') +
+    html += '<details class="klapp" id="dateienKlapp"><summary>Dateien (…)</summary><div class="klapp-in"><div class="leer">Wird geladen …</div>' +
       ordnerLink + '</div></details>';
+    const dateienZeigen = dateien => {
+      const box = $('dateienKlapp');
+      if (!box) return;
+      r.dateien = dateien;
+      box.innerHTML = '<summary>Dateien (' + dateien.length + ')' +
+        (dateien.length ? ' <span class="neben">– zuletzt ' + esc(dateien.map(d => d.am).sort((x, y) => String(x).split('.').reverse().join('') < String(y).split('.').reverse().join('') ? 1 : -1)[0]) + '</span>' : '') + '</summary><div class="klapp-in">' +
+        (dateien.length ? dateien.map(d =>
+          '<div><a href="' + esc(sicherUrl(d.url)) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a> <span class="neben">' + esc(d.am) + '</span></div>').join('') : '<div class="leer">Noch keine Dateien.</div>') +
+        ordnerLink + '</div>';
+    };
 
     $('inhalt').innerHTML = html;
+    const dateienBox = $('dateienKlapp');
+    dateienHolen.then(d => { if (dateienBox.isConnected) dateienZeigen(d); }, () => {
+      if (dateienBox.isConnected) dateienBox.querySelector('.leer').textContent = 'Dateien konnten nicht geladen werden.';
+    });
     ungespeichert = false;
     const geaendert = () => Array.from(document.querySelectorAll('[data-feld]')).filter(el => el.value !== (w[el.dataset.feld] || ''));
     const zeigeStand = () => {
@@ -653,10 +677,11 @@
         $('speicherHinweis').textContent = 'Keine Änderungen zum Speichern.';
         return;
       }
-      await rufe('adminMitgliedSpeichern', token, nr, aenderungen);
+      const erg = await rufe('adminMitgliedSpeichern', token, nr, aenderungen);
       ungespeichert = false;
       const y = window.scrollY;
-      await zeigeMitglied(nr);
+      /* Server schickt den neuen Stand gleich mit; Dateien haben sich nicht geändert. */
+      await zeigeMitglied(nr, erg && erg.mitglied ? Object.assign({}, erg.mitglied, r.dateien ? { dateien: r.dateien } : {}) : undefined);
       window.scrollTo(0, y);
       const zeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
       $('speicherHinweis').className = 'speicherhinweis ok';
@@ -716,8 +741,7 @@
 
   /* ---------- Briefe & Mails aus Vorlagen ---------- */
   async function zeigeVorlagen(vorauswahl) {
-    let v = await rufe('adminVorlagen', token);
-    const alle = await rufe('adminMitglieder', token);
+    let [v, alle] = await Promise.all([rufe('adminVorlagen', token), rufe('adminMitglieder', token)]);
     const gewaehlt = new Set(vorauswahl || []);
     const extraWerte = {};
     let letztesFeld = null;
