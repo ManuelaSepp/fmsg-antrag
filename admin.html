@@ -183,6 +183,26 @@
     .dtext table.abst td:first-child { text-align: left; }
     .dtext table.abst td.tk { font-weight: 700; }
     .brief.ohne .datum { top: 34mm; }
+    /* Vorstand: Beschlüsse */
+    .bes { border: 1px solid #d2e8da; border-radius: 10px; background: #fff; padding: 8px 10px; margin-bottom: 8px; }
+    .bes-kopf, .bes-zeile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+    .bes-zeile { margin: 6px 0 0; }
+    .bes label.inl { display: flex; gap: 4px; align-items: center; margin: 0; font-size: 12.5px; color: var(--grau); white-space: nowrap; }
+    .bes .bJa, .bes .bNein, .bes .bEnth { width: 46px; }
+    .bes input[type=checkbox] { width: auto; }
+    .bes .bWeg { padding: 4px 9px; }
+    .bes .bHinweis { color: #9a5a1c; margin-top: 4px; }
+    .bbuch { border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; background: #fff; }
+    .bb { display: grid; grid-template-columns: 90px minmax(0, 1fr) 190px 150px 90px; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #edf1f6; font-size: 14px; }
+    .bb:last-child { border-bottom: 0; }
+    .bb:nth-child(even) { background: #fbfcfe; }
+    .bb.erl { color: #5d6b7e; }
+    .bb .bbtext { white-space: pre-wrap; color: #34455c; font-size: 13px; margin-top: 2px; }
+    @media (max-width: 800px) { .bb { grid-template-columns: 1fr; gap: 4px; } }
+    .anwliste table.bbdruck { table-layout: fixed; width: calc(100% - 1px); }
+    .anwliste table.bbdruck td { vertical-align: top; width: auto; text-align: left; overflow-wrap: anywhere; }
+    .anwliste table.bbdruck th:nth-child(1) { width: 18mm; } .anwliste table.bbdruck td:first-child, .anwliste table.bbdruck td:nth-child(2) { white-space: nowrap; }
+    .anwliste table.bbdruck th:nth-child(2) { width: 25mm; } .anwliste table.bbdruck th:nth-child(4) { width: 34mm; } .anwliste table.bbdruck th:nth-child(5) { width: 30mm; }
   </style>
 </head>
 <body>
@@ -210,6 +230,7 @@
     <button data-tab="listen">Listen</button>
     <button data-tab="vorlagen">Briefe &amp; Mails</button>
     <button data-tab="jhv">JHV</button>
+    <button data-tab="vorstand">Vorstand</button>
     <button data-tab="protokoll">Änderungslog</button>
   </nav>
   <main>
@@ -491,6 +512,7 @@
     if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
     if (t === 'protokoll') return versuche(() => zeigeProtokoll());
     if (t === 'jhv') return versuche(() => zeigeJhv());
+    if (t === 'vorstand') return versuche(() => zeigeVorstand());
   }
 
   /* ---------- Offen ---------- */
@@ -927,7 +949,7 @@
   async function zeigeVorlagen(vorauswahl, opts) {
     opts = opts || {};
     const jhvModus = !!opts.jhv;
-    const passend = x => jhvModus ? /jahreshauptversammlung/i.test(x.name) && !/^protokoll/i.test(x.name) : !/jahreshauptversammlung/i.test(x.name);
+    const passend = x => jhvModus ? /jahreshauptversammlung/i.test(x.name) && !/^protokoll/i.test(x.name) : !/jahreshauptversammlung|vorstandssitzung/i.test(x.name);
     const holeVorlagen = async () => { const x = await rufe('adminVorlagen', token); x.vorlagen = x.vorlagen.filter(passend); return x; };
     let [v, alle] = await Promise.all([holeVorlagen(), rufe('adminMitglieder', token)]);
     const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.status !== 'Ausgetreten').map(m => m.nr) : []));
@@ -1641,6 +1663,345 @@
         meldung('Vorlage „' + x.name + '“ gespeichert.', 'ok');
       }));
     }
+  }
+
+  /* ---------- Vorstand: Sitzungen und Beschlussbuch ---------- */
+  // Satzung § 11: Ausschuss beschlussfähig ab 3 Anwesenden, Mehrheit entscheidet,
+  // bei Stimmengleichheit die Stimme des Vorsitzenden.
+  const ERGEBNISSE = ['', 'einstimmig angenommen', 'angenommen', 'abgelehnt', 'angenommen (Stimme des Vorsitzenden)', 'abgelehnt (Stimme des Vorsitzenden)', 'zurückgestellt'];
+  const namenZeilen = t => String(t || '').split('\n').map(z => z.trim()).filter(Boolean);
+  function autoErgebnis(ja, nein, enth) {
+    const j = Number(ja) || 0, n = Number(nein) || 0, e = Number(enth) || 0;
+    if (!j && !n && !e) return '';
+    if (j > n) return n === 0 && e === 0 ? 'einstimmig angenommen' : 'angenommen';
+    if (n > j) return 'abgelehnt';
+    return '';  // Gleichstand: Stimme des Vorsitzenden, bitte auswählen
+  }
+  function abstimmungText(b) {
+    return [b.ja !== '' ? b.ja + ' Ja' : '', b.nein !== '' ? b.nein + ' Nein' : '', b.enth !== '' ? b.enth + ' Enthaltung' : ''].filter(Boolean).join(', ');
+  }
+  function vAblageAnbieten(nr, was, html, nachher) {
+    const box = $('vAblage');
+    if (!box) return;
+    box.innerHTML = '<div class="box" style="background:#f3f8ff;margin-bottom:12px">' + esc(was) + ' gedruckt. Ist das die endgültige Fassung? ' +
+      '<button class="b gruen" id="vAblegen">Fertig: in Drive ablegen (Vorstand)</button> ' +
+      '<button class="b grau" id="vAblageNein">Nein</button></div>';
+    $('vAblageNein').addEventListener('click', () => { box.innerHTML = ''; });
+    $('vAblegen').addEventListener('click', () => versuche(async () => {
+      const css = Array.from(document.querySelectorAll('style')).map(x => x.textContent).join('\n');
+      const x = await rufe('adminVorstandPdfAblegen', token, nr, html, css);
+      box.innerHTML = '';
+      if (nachher) nachher(x);
+      meldung('„' + x.name + '“ im Ordner Vorstand abgelegt' + (x.ersetzt ? ' (frühere Fassung ersetzt).' : '.'), 'ok');
+    }));
+  }
+  function vUmschalter(aktiv) {
+    return '<div class="zeile"><button class="jahr' + (aktiv === 'sitzungen' ? ' aktiv' : '') + '" id="vzSitzungen">Sitzungen &amp; Protokolle</button>' +
+      '<button class="jahr' + (aktiv === 'buch' ? ' aktiv' : '') + '" id="vzBuch">Beschlussbuch</button></div>';
+  }
+  function vUmschalterAn() {
+    $('vzSitzungen').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand()); });
+    $('vzBuch').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeBeschlussbuch()); });
+  }
+
+  async function zeigeVorstand(nr, opts) {
+    opts = opts || {};
+    const d = await rufe('adminVorstand', token, nr || '');
+    const s = d.sitzung;
+    const umlauf = () => feld('art').value === 'Umlaufbeschluss';
+    const vorlage = d.vorlagen.find(x => /^protokoll/i.test(x.name)) || d.vorlagen[0];
+
+    let html = vUmschalter('sitzungen');
+    const liste = d.sitzungen.slice();
+    html += '<div class="zeile jahre">' + (s.neu ? '<button class="jahr aktiv">' + (s.art === 'Umlaufbeschluss' ? 'Neuer Umlaufbeschluss' : 'Neue Sitzung') + '<span>noch nicht gespeichert</span></button>' : '') +
+      liste.slice(0, 10).map(x => '<button class="jahr' + (x.nr === s.nr ? ' aktiv' : '') + '" data-sitzung="' + esc(x.nr) + '">' +
+        esc(deDatum(x.datum)) + '<span>' + esc(x.art === 'Umlaufbeschluss' ? 'Umlauf' : 'Sitzung') + ' · ' + esc(x.nr) + '</span></button>').join('') +
+      (liste.length > 10 ? '<select id="vAeltere"><option value="">Ältere …</option>' + liste.slice(10).map(x => '<option value="' + esc(x.nr) + '">' + esc(deDatum(x.datum) + ' · ' + x.nr) + '</option>').join('') + '</select>' : '') +
+      '<button class="b grau" id="vNeu">+ Neue Sitzung</button><button class="b grau" id="vNeuUmlauf">+ Umlaufbeschluss</button></div><div id="vAblage"></div>';
+
+    const sitzung = '<div class="k s1"><h3>' + (s.neu ? 'Neue Sitzung' : 'Sitzung ' + esc(s.nr)) + '</h3><div class="in">' +
+      '<div style="grid-column:span 6"><label>Art</label><select data-v="art" style="width:100%">' + d.arten.map(a => '<option' + (a === s.art ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>' +
+      '<div style="grid-column:span 3"><label>Datum</label><input type="date" data-v="datum" value="' + esc(s.datum) + '"></div>' +
+      '<div style="grid-column:span 3" class="nurSitzung"><label>Uhrzeit</label><input data-v="uhrzeit" placeholder="19:00" value="' + esc(s.uhrzeit) + '"></div>' +
+      '<div style="grid-column:span 6" class="nurSitzung"><label>Ort</label><input data-v="ort" placeholder="z. B. Vereinsheim, Gasthaus …, online" value="' + esc(s.ort) + '"></div>' +
+      '<div style="grid-column:span 3"><label>Sitzungsleitung</label><input data-v="leitung" value="' + esc(s.leitung) + '"></div>' +
+      '<div style="grid-column:span 3"><label>Protokollführung</label><input data-v="schriftfuehrer" value="' + esc(s.schriftfuehrer) + '"></div>' +
+      '<div style="grid-column:span 3"><label id="vTnLabel">Anwesend (ein Name pro Zeile)</label><textarea data-v="teilnehmer" style="min-height:110px" placeholder="Max Muster (1. Vorstand)">' + esc(s.teilnehmer) + '</textarea></div>' +
+      '<div style="grid-column:span 3"><label>Entschuldigt</label><textarea data-v="entschuldigt" style="min-height:110px">' + esc(s.entschuldigt) + '</textarea></div>' +
+      '<div style="grid-column:span 6" class="nurSitzung"><label>Gäste (optional)</label><input data-v="gaeste" value="' + esc(s.gaeste) + '"></div>' +
+      '<div id="vQuorum" style="grid-column:1/-1"></div></div></div>';
+    const to = '<div class="k s2 nurSitzung"><h3>Tagesordnung (TOPs)</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<textarea data-v="tagesordnung" style="min-height:170px">' + esc(s.tagesordnung) + '</textarea>' +
+      '<div class="neben" style="margin-top:4px">Eine Zeile pro TOP, z. B. „3. Kasse“. Beschlüsse mit derselben TOP-Nummer stehen im Protokoll unter diesem Punkt.</div></div></div></div>';
+    const beschl = '<div class="k s1"><h3>Beschlüsse</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div id="vBesListe"></div>' +
+      '<div class="zeile" style="margin:8px 0 0"><button class="b" id="vBesNeu">+ Beschluss</button>' +
+      '<span class="neben">Nummer (z. B. ' + new Date().getFullYear() + '-01) wird beim Speichern fortlaufend vergeben.</span></div></div></div></div>';
+    const dok = '<div class="k s3"><h3>Dokumente</h3><div class="in"><div style="grid-column:1/-1">' +
+      (s.neu ? '<div class="neben">Erst speichern, dann können Dateien (z. B. unterschriebenes Protokoll, Angebote) hochgeladen werden.</div>' :
+        '<div class="neben" style="margin-bottom:6px">z. B. unterschriebenes Protokoll, Angebote, Mails zum Umlaufbeschluss. Liegt in Drive unter Vorstand/' + esc(s.nr.slice(2, 6)) + '.</div>' +
+        '<div class="zeile" style="margin-bottom:6px"><input id="vDokName" placeholder="Bezeichnung" style="flex:1;min-width:140px">' +
+        '<input id="vDokDatei" type="file" accept="image/*,.pdf" style="max-width:100%"><button class="b" id="vDokHoch">Hochladen</button></div>' +
+        '<div id="vDokListe" class="neben">Wird geladen …</div>') + '</div></div></div>';
+    const prot = '<div class="k s3" style="margin-top:14px"><h3>Protokoll</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div class="zeile" style="margin-bottom:6px"><button class="b grau" id="vProtVorlage">Entwurf aus Vorlage einsetzen</button>' +
+      '<button class="b grau" id="vProtDruck">Protokoll drucken / als PDF</button></div>' +
+      '<textarea data-v="protokoll" style="min-height:340px;font-family:Arial,Helvetica,sans-serif;line-height:1.45">' + esc(s.protokoll) + '</textarea></div></div></div>';
+
+    html += '<div class="spalten"><div class="sp">' + sitzung + to + '</div><div class="sp gr">' + beschl + dok + '</div></div>' + prot;
+    html += '<div class="speicherzeile"><button class="b speichern" id="vSpeichern">💾 Speichern</button>' +
+      '<div class="speicherhinweis" id="vHinweis">' + (s.neu ? 'Noch nicht gespeichert.' : (s.geaendert ? 'Zuletzt gespeichert: ' + esc(s.geaendert) : '')) + '</div></div>';
+    html += '<details class="klapp"><summary>Vorlage fürs Protokoll bearbeiten</summary><div class="klapp-in">' +
+      '<label style="margin-top:6px">Überschrift</label><input id="vvBetreff" style="width:100%;margin-bottom:8px" value="' + esc(vorlage ? vorlage.betreff : '') + '">' +
+      '<label>Text</label><textarea id="vvText" style="min-height:220px">' + esc(vorlage ? vorlage.text : '') + '</textarea>' +
+      '<div class="zeile" style="margin-top:6px"><button class="b grau" id="vvSpeichern">Vorlage speichern</button></div>' +
+      '<div class="neben">Platzhalter: {Art}, {Datum der Sitzung}, {Uhrzeit}, {Ort der Sitzung}, {Sitzungsleitung}, {Protokollführung}, {Anwesend}, {Entschuldigt}, {Gäste}, ' +
+      '{Beschlussfähigkeit}, {Tagesordnung}, {Protokoll-Abschnitte}, {Beschlüsse}, {Vereinsname}.</div></div></details>';
+    $('inhalt').innerHTML = html;
+    vUmschalterAn();
+
+    /* Beschlüsse als kleine Formulare */
+    const feld = k => document.querySelector('[data-v="' + k + '"]');
+    const besHtml = b => '<div class="bes" data-nr="' + esc(b.nr || '') + '">' +
+      '<div class="bes-kopf"><span class="chip">' + (b.nr ? 'Beschluss ' + esc(b.nr) : 'neu') + '</span>' +
+      '<label class="inl">TOP <input class="bTop" value="' + esc(b.top || '') + '" style="width:48px"></label>' +
+      '<input class="bThema" placeholder="Thema, z. B. Rasenmäher" value="' + esc(b.thema || '') + '" style="flex:1;min-width:120px">' +
+      '<button class="b rot bWeg" title="Beschluss entfernen">✕</button></div>' +
+      '<textarea class="bText" placeholder="Wortlaut: Der Vorstand beschließt, …" style="min-height:60px">' + esc(b.text || '') + '</textarea>' +
+      '<div class="bes-zeile"><label class="inl">Ja <input class="bJa" inputmode="numeric" value="' + esc(b.ja || '') + '"></label>' +
+      '<label class="inl">Nein <input class="bNein" inputmode="numeric" value="' + esc(b.nein || '') + '"></label>' +
+      '<label class="inl">Enth. <input class="bEnth" inputmode="numeric" value="' + esc(b.enth || '') + '"></label>' +
+      '<select class="bErg"' + (b.ergebnis ? '' : ' data-auto="1"') + '>' + ERGEBNISSE.concat(ERGEBNISSE.indexOf(b.ergebnis) === -1 ? [b.ergebnis] : []).map(e =>
+        '<option value="' + esc(e) + '"' + (e === (b.ergebnis || '') ? ' selected' : '') + '>' + esc(e || 'Ergebnis …') + '</option>').join('') + '</select></div>' +
+      '<div class="bes-zeile"><label class="inl">Zuständig <input class="bWer" value="' + esc(b.zustaendig || '') + '" style="width:130px"></label>' +
+      '<label class="inl">bis <input class="bBis" type="date" value="' + esc(b.bis || '') + '"></label>' +
+      '<label class="inl"><input type="checkbox" class="bErl"' + (b.erledigt ? ' checked' : '') + '> erledigt</label></div>' +
+      '<div class="neben bHinweis"></div></div>';
+    $('vBesListe').innerHTML = d.beschluesse.length ? d.beschluesse.map(besHtml).join('') : '';
+    const besStand = () => Array.from(document.querySelectorAll('#vBesListe .bes')).map(el => ({
+      nr: el.dataset.nr, top: el.querySelector('.bTop').value.trim(), thema: el.querySelector('.bThema').value.trim(),
+      text: el.querySelector('.bText').value.trim(), ja: el.querySelector('.bJa').value.trim(), nein: el.querySelector('.bNein').value.trim(),
+      enth: el.querySelector('.bEnth').value.trim(), ergebnis: el.querySelector('.bErg').value, zustaendig: el.querySelector('.bWer').value.trim(),
+      bis: el.querySelector('.bBis').value, erledigt: el.querySelector('.bErl').checked
+    }));
+    const stand = () => ({
+      art: feld('art').value, datum: feld('datum').value, uhrzeit: feld('uhrzeit').value.trim(), ort: feld('ort').value.trim(),
+      leitung: feld('leitung').value.trim(), schriftfuehrer: feld('schriftfuehrer').value.trim(),
+      teilnehmer: feld('teilnehmer').value.trim(), entschuldigt: feld('entschuldigt').value.trim(), gaeste: feld('gaeste').value.trim(),
+      tagesordnung: feld('tagesordnung').value.trim(), protokoll: feld('protokoll').value, beschluesse: besStand()
+    });
+    const alt = JSON.stringify(stand());
+    const besAn = el => {
+      const erg = el.querySelector('.bErg');
+      const votes = () => {
+        const ja = el.querySelector('.bJa').value, nein = el.querySelector('.bNein').value, enth = el.querySelector('.bEnth').value;
+        if (erg.dataset.auto) erg.value = autoErgebnis(ja, nein, enth);
+        const gleich = (Number(ja) || 0) > 0 && Number(ja) === Number(nein);
+        el.querySelector('.bHinweis').textContent = gleich && !/vorsitz/i.test(erg.value) ? 'Stimmengleichheit: Die Stimme des Vorsitzenden entscheidet (§ 11). Bitte Ergebnis wählen.' : '';
+      };
+      ['.bJa', '.bNein', '.bEnth'].forEach(c => el.querySelector(c).addEventListener('input', votes));
+      erg.addEventListener('change', () => { if (erg.value) delete erg.dataset.auto; else erg.dataset.auto = '1'; votes(); });
+      el.querySelector('.bWeg').addEventListener('click', () => {
+        if ((el.querySelector('.bText').value.trim() || el.dataset.nr) && !confirm('Beschluss ' + (el.dataset.nr || '') + ' entfernen? (Wird beim Speichern gelöscht.)')) return;
+        el.remove(); aktualisieren();
+      });
+      el.querySelectorAll('input, textarea, select').forEach(x => { x.addEventListener('input', aktualisieren); x.addEventListener('change', aktualisieren); });
+      votes();
+    };
+    const aktualisieren = () => {
+      const st = stand();
+      ungespeichert = JSON.stringify(st) !== alt;
+      $('vSpeichern').classList.toggle('offen', ungespeichert);
+      if (ungespeichert) { $('vHinweis').className = 'speicherhinweis offen'; $('vHinweis').textContent = 'Änderungen noch nicht gespeichert'; }
+      const u = umlauf();
+      document.querySelectorAll('.nurSitzung').forEach(x => { x.style.display = u ? 'none' : ''; });
+      $('vTnLabel').textContent = u ? 'Beteiligt / zugestimmt (ein Name pro Zeile)' : 'Anwesend (ein Name pro Zeile)';
+      const n = namenZeilen(st.teilnehmer).length;
+      $('vQuorum').innerHTML = u
+        ? '<div class="neben">Umlaufbeschluss (per Mail oder Messenger): Die Satzung regelt das nicht. Nach § 32 Abs. 2 BGB gilt er nur, wenn <b>alle</b> Ausschussmitglieder in Textform zustimmen. Mails/Nachrichten am besten unter Dokumente ablegen.</div>'
+        : (n ? '<span class="chip ' + (n >= 3 ? 'gruen' : 'rot') + '">' + n + ' anwesend – ' + (n >= 3 ? 'beschlussfähig' : 'nicht beschlussfähig (ab 3, § 11)') + '</span>'
+          : '<div class="neben">Beschlussfähig ab 3 anwesenden Ausschussmitgliedern (§ 11).</div>');
+    };
+    document.querySelectorAll('#vBesListe .bes').forEach(besAn);
+    document.querySelectorAll('[data-v]').forEach(el => { el.addEventListener('input', aktualisieren); el.addEventListener('change', aktualisieren); });
+    $('vBesNeu').addEventListener('click', () => {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = besHtml({});
+      const el = tmp.firstChild;
+      $('vBesListe').appendChild(el);
+      besAn(el); aktualisieren();
+      el.querySelector('.bThema').focus();
+    });
+    aktualisieren();
+
+    /* Werte für Vorlage und Druck */
+    const werte = bes => {
+      const st = stand();
+      const u = st.art === 'Umlaufbeschluss';
+      const n = namenZeilen(st.teilnehmer).length;
+      const besBlock = b => [
+        'Beschluss ' + (b.nr || '(Nr. folgt)') + (b.thema ? ': ' + b.thema : ''),
+        b.text,
+        (b.ja || b.nein || b.enth || b.ergebnis) ? '| Ja | Nein | Enthaltung | Ergebnis\n| ' + (b.ja || '–') + ' | ' + (b.nein || '–') + ' | ' + (b.enth || '–') + ' | ' + (b.ergebnis || '') : '',
+        (b.zustaendig || b.bis) ? 'Zuständig: ' + (b.zustaendig || '–') + (b.bis ? ', erledigen bis ' + deDatum(b.bis) : '') : ''
+      ].filter(Boolean).join('\n');
+      const tops = namenZeilen(st.tagesordnung);
+      const genutzt = new Set();
+      const abschnitte = u ? [] : tops.map(t => {
+        const nr = (t.match(/^(\d+)\./) || [])[1] || '';
+        const zu = bes.filter(b => nr && String(b.top).replace(/\.$/, '') === nr);
+        zu.forEach(b => genutzt.add(b));
+        const text = [];
+        if (/begrüßung/i.test(t)) text.push('Die Sitzungsleitung begrüßt die Anwesenden. Es sind ' + n + ' Ausschussmitglieder anwesend, ' + (n >= 3 ? 'der Ausschuss ist beschlussfähig.' : 'der Ausschuss ist NICHT beschlussfähig.'));
+        zu.forEach(b => text.push(besBlock(b)));
+        if (!text.length) text.push('');
+        return t + '\n' + text.join('\n\n');
+      });
+      const rest = bes.filter(b => !genutzt.has(b));
+      if (rest.length) abschnitte.push((u ? 'Beschlussfassung im Umlaufverfahren (per E-Mail / Messenger):' : 'Weitere Beschlüsse:') + '\n\n' + rest.map(besBlock).join('\n\n'));
+      return {
+        'Art': st.art, 'Datum der Sitzung': deDatum(st.datum) || '__.__.____', 'Uhrzeit': st.uhrzeit || '__:__',
+        'Ort der Sitzung': u ? 'Umlaufverfahren (E-Mail / Messenger)' : (st.ort || '________________'),
+        'Sitzungsleitung': st.leitung || '________________', 'Protokollführung': st.schriftfuehrer || '________________',
+        'Anwesend': namenZeilen(st.teilnehmer).join(', ') || '________________', 'Entschuldigt': namenZeilen(st.entschuldigt).join(', ') || '–',
+        'Gäste': st.gaeste || 'keine',
+        'Beschlussfähigkeit': u ? 'Umlaufbeschluss: alle Ausschussmitglieder haben in Textform zugestimmt.' : 'Es sind ' + n + ' Ausschussmitglieder anwesend, der Ausschuss ist ' + (n >= 3 ? 'beschlussfähig' : 'NICHT beschlussfähig') + ' (§ 11).',
+        'Tagesordnung': st.tagesordnung, 'Protokoll-Abschnitte': abschnitte.join('\n\n'), 'Beschlüsse': bes.map(besBlock).join('\n\n'),
+        'Vereinsname': d.vereinsname
+      };
+    };
+
+    /* Navigation */
+    document.querySelectorAll('[data-sitzung]').forEach(b => b.addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand(b.dataset.sitzung)); }));
+    if ($('vAeltere')) $('vAeltere').addEventListener('change', e => { if (e.target.value && verlassenOk()) versuche(() => zeigeVorstand(e.target.value)); });
+    $('vNeu').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand('neu')); });
+    $('vNeuUmlauf').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand('neu-umlauf')); });
+
+    /* Speichern (Beschlüsse bekommen dabei ihre Nummer) */
+    const speichern = async (nachher) => {
+      const st = stand();
+      if (!st.datum) throw new Error('Bitte ein Datum eintragen.');
+      const r = await rufe('adminVorstandSpeichern', token, s.nr, st, st.beschluesse);
+      ungespeichert = false;
+      const y = window.scrollY;
+      await zeigeVorstand(r.nr, nachher || {});
+      window.scrollTo(0, y);
+      $('vHinweis').className = 'speicherhinweis ok';
+      $('vHinweis').textContent = '✓ Gespeichert um ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    };
+    $('vSpeichern').addEventListener('click', () => versuche(() => speichern()));
+
+    /* Protokoll-Entwurf: vorher speichern, damit alle Beschlüsse eine Nummer haben */
+    const entwurf = () => {
+      if (!vorlage) { meldung('Vorlage „Protokoll Vorstandssitzung“ fehlt (Blatt Vorlagen).', 'fehler'); return; }
+      feld('protokoll').value = fuelle(vorlage.text, werte(besStand()));
+      aktualisieren();
+      feld('protokoll').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    $('vProtVorlage').addEventListener('click', () => versuche(async () => {
+      if (feld('protokoll').value.trim() && !confirm('Das Protokoll enthält schon Text. Durch den Entwurf ersetzen?')) return;
+      if (ungespeichert || s.neu || besStand().some(b => !b.nr)) { feld('protokoll').value = ''; await speichern({ entwurf: true }); return; }
+      entwurf();
+    }));
+    if (opts.entwurf) entwurf();
+
+    $('vProtDruck').addEventListener('click', () => versuche(async () => {
+      if (!feld('protokoll').value.trim()) { meldung('Das Protokoll ist noch leer. Zuerst „Entwurf aus Vorlage einsetzen“.', 'fehler'); return; }
+      if (ungespeichert || s.neu) { meldung('Bitte zuerst speichern.', 'fehler'); return; }
+      const titel = fuelle(vorlage ? vorlage.betreff : 'Protokoll der {Art} vom {Datum der Sitzung}', werte(besStand()));
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>';
+      await drucken(h);
+      vAblageAnbieten(s.nr, 'Protokoll ' + s.nr, h, x => { if (x.dateien) dokListe(x); });
+    }));
+
+    /* Dokumente */
+    const dokListe = x => {
+      if (!$('vDokListe')) return;
+      $('vDokListe').innerHTML = (x.dateien.length ? x.dateien.map(f =>
+        '<div><a href="' + esc(sicherUrl(f.url)) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a> <span class="neben">' + esc(f.am) + '</span></div>').join('')
+        : 'Noch keine Dateien.') +
+        (x.ordner ? '<div style="margin-top:6px"><a href="' + esc(sicherUrl(x.ordner)) + '" target="_blank" rel="noopener">Ordner in Drive öffnen</a></div>' : '');
+    };
+    if (!s.neu) {
+      serverRuf('adminVorstandDateien', [token, s.nr]).then(dokListe, () => { if ($('vDokListe')) $('vDokListe').textContent = 'Dateien konnten nicht geladen werden.'; });
+      $('vDokHoch').addEventListener('click', () => versuche(async () => {
+        const f = $('vDokDatei').files[0];
+        if (!f) { meldung('Bitte eine Datei auswählen.', 'fehler'); return; }
+        dokListe(await rufe('adminVorstandHochladen', token, s.nr, await datei64(f), $('vDokName').value));
+        $('vDokDatei').value = ''; $('vDokName').value = '';
+        meldung('Datei gespeichert.', 'ok');
+      }));
+    }
+
+    /* Vorlage bearbeiten */
+    $('vvSpeichern').addEventListener('click', () => versuche(async () => {
+      const name = vorlage ? vorlage.name : 'Protokoll Vorstandssitzung';
+      await rufe('adminVorlageSpeichern', token, name, $('vvBetreff').value, $('vvText').value, vorlage ? vorlage.hinweis : '');
+      if (vorlage) { vorlage.betreff = $('vvBetreff').value; vorlage.text = $('vvText').value; }
+      meldung('Vorlage „' + name + '“ gespeichert.', 'ok');
+    }));
+  }
+
+  /* Beschlussbuch: alle Beschlüsse mit fortlaufender Nummer */
+  async function zeigeBeschlussbuch() {
+    const d = await rufe('adminBeschluesse', token);
+    const alle = d.beschluesse;
+    const jahre = Array.from(new Set(alle.map(b => b.nr.slice(0, 4)))).sort().reverse();
+    const heute = heuteIso();
+    let html = vUmschalter('buch') + '<div id="vAblage"></div>';
+    html += '<div class="zeile"><select id="bbJahr"><option value="alle">Alle Jahre</option>' + jahre.map((j, i) => '<option value="' + esc(j) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(j) + '</option>').join('') + '</select>' +
+      '<input id="bbSuche" placeholder="Suchen, z. B. Rasenmäher" style="flex:1;min-width:160px">' +
+      '<label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text);font-size:14px"><input type="checkbox" id="bbOffen" style="width:auto"> nur offene Aufgaben</label>' +
+      '<button class="b grau" id="bbDruck">Beschlussbuch drucken / als PDF</button></div>';
+    html += '<div id="bbListe"></div>';
+    $('inhalt').innerHTML = html;
+    vUmschalterAn();
+
+    const gefiltert = () => {
+      const j = $('bbJahr').value, q = $('bbSuche').value.trim().toLowerCase(), offen = $('bbOffen').checked;
+      return alle.filter(b => (j === 'alle' || b.nr.indexOf(j) === 0) &&
+        (!q || (b.nr + ' ' + b.thema + ' ' + b.text + ' ' + b.zustaendig + ' ' + b.ergebnis).toLowerCase().indexOf(q) !== -1) &&
+        (!offen || ((b.zustaendig || b.bis) && !b.erledigt && !/abgelehnt|zurückgestellt/.test(b.ergebnis))));
+    };
+    const zeichnen = () => {
+      const l = gefiltert();
+      $('bbListe').innerHTML = l.length ? '<div class="bbuch">' + l.map(b => {
+        const faellig = b.bis && !b.erledigt && b.bis < heute;
+        return '<div class="bb' + (b.erledigt ? ' erl' : '') + '"><div><a class="pk" data-oeffne="' + esc(b.sitzung) + '">' + esc(b.nr) + '</a><div class="neben">' + esc(deDatum(b.datum)) +
+          (b.art === 'Umlaufbeschluss' ? '<br>Umlauf' : '') + '</div></div>' +
+          '<div><b>' + esc(b.thema) + '</b>' + (b.text ? '<div class="bbtext">' + esc(b.text) + '</div>' : '') + '</div>' +
+          '<div>' + (b.ergebnis ? '<span class="chip ' + (/abgelehnt/.test(b.ergebnis) ? 'rot' : (/zurück/.test(b.ergebnis) ? 'gelb' : 'gruen')) + '">' + esc(b.ergebnis) + '</span>' : '') +
+          '<div class="neben">' + esc(abstimmungText(b)) + '</div></div>' +
+          '<div>' + (b.zustaendig ? esc(b.zustaendig) : '') + (b.bis ? '<div>' + (faellig ? '<span class="chip rot">bis ' + esc(deDatum(b.bis)) + '</span>' : '<span class="neben">bis ' + esc(deDatum(b.bis)) + '</span>') + '</div>' : '') + '</div>' +
+          '<div><label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--text)"><input type="checkbox" data-erl="' + esc(b.nr) + '"' + (b.erledigt ? ' checked' : '') + ' style="width:auto"> erledigt</label></div></div>';
+      }).join('') + '</div>' : '<div class="leer">' + (alle.length ? 'Keine Beschlüsse für diese Auswahl.' : 'Noch keine Beschlüsse. Sie entstehen unter „Sitzungen &amp; Protokolle“.') + '</div>';
+      document.querySelectorAll('[data-oeffne]').forEach(a => a.addEventListener('click', () => versuche(() => zeigeVorstand(a.dataset.oeffne))));
+      document.querySelectorAll('[data-erl]').forEach(c => c.addEventListener('change', () => versuche(async () => {
+        await rufe('adminBeschlussErledigt', token, c.dataset.erl, c.checked);
+        const b = alle.find(x => x.nr === c.dataset.erl);
+        if (b) b.erledigt = c.checked;
+        zeichnen();
+      })));
+    };
+    ['bbJahr', 'bbSuche', 'bbOffen'].forEach(id => { $(id).addEventListener('input', zeichnen); $(id).addEventListener('change', zeichnen); });
+    zeichnen();
+
+    $('bbDruck').addEventListener('click', () => versuche(async () => {
+      const l = gefiltert().slice().sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true }));
+      if (!l.length) { meldung('Keine Beschlüsse zum Drucken.', 'fehler'); return; }
+      const j = $('bbJahr').value;
+      const h = '<div class="anwliste">' + logoHtml() + '<h1>Beschlussbuch' + (j === 'alle' ? '' : ' ' + esc(j)) + '</h1>' +
+        '<div class="unterkopf">' + esc(d.vereinsname) + ' · Stand ' + esc(deDatum(heute)) + '</div>' +
+        '<table class="bbdruck"><thead><tr><th>Nr.</th><th>Datum</th><th>Beschluss</th><th>Abstimmung</th><th>Zuständig / erledigt</th></tr></thead><tbody>' +
+        l.map(b => '<tr><td>' + esc(b.nr) + '</td><td>' + esc(deDatum(b.datum)) + (b.art === 'Umlaufbeschluss' ? '<br>(Umlauf)' : '') + '</td>' +
+          '<td><b>' + esc(b.thema) + '</b>' + (b.text ? '<div style="white-space:pre-wrap">' + esc(b.text) + '</div>' : '') + '</td>' +
+          '<td>' + [esc(b.ergebnis), esc(abstimmungText(b))].filter(Boolean).join('<br>') + '</td>' +
+          '<td>' + esc(b.zustaendig) + (b.bis ? '<br>bis ' + esc(deDatum(b.bis)) : '') + (b.erledigt ? '<br>✓ erledigt' : '') + '</td></tr>').join('') +
+        '</tbody></table></div>';
+      await drucken(h);
+      vAblageAnbieten('Beschlussbuch-' + j, 'Beschlussbuch' + (j === 'alle' ? '' : ' ' + j), h);
+    }));
   }
 
   /* ---------- Start ---------- */
