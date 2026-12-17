@@ -40,6 +40,7 @@
     .eintrag .neben { color: var(--grau); font-size: 13px; }
     .chip { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e8f1fb; color: #1f4e7a; white-space: nowrap; }
     .chip.rot { background: #fde8e6; color: var(--rot); }
+    .chip.grau { background: #eceff3; color: #4a5668; }
     .chip.gelb { background: var(--gelb); color: #7a5b00; }
     .chip.gruen { background: #e8f6ec; color: #1d5e38; }
     /* Mitglied: Daten in Kacheln, zwei Spalten (links blau, rechts grün) */
@@ -244,6 +245,7 @@
     <button data-tab="jhv">JHV</button>
     <button data-tab="vorstand">Vorstand</button>
     <button data-tab="protokoll">Änderungslog</button>
+    <button data-tab="verstorbene">Verstorbene</button>
   </nav>
   <main>
     <div class="karte">
@@ -284,6 +286,9 @@
   const $ = id => document.getElementById(id);
   let token = '';
   let tab = 'offen';
+  /* Ausgetreten oder verstorben: zählt nicht mehr zu den aktuellen Mitgliedern */
+  function ausgeschieden(st) { return st === 'Ausgetreten' || st === 'Verstorben'; }
+  function chipFarbe(st) { return st === 'Verstorben' ? 'grau' : st === 'Ausgetreten' ? 'rot' : st === 'Probezeit' ? 'gelb' : 'gruen'; }
   let ungespeichert = false;   /* Mitglied: geänderte, nicht gespeicherte Felder */
   function verlassenOk() {
     if (!ungespeichert) return true;
@@ -520,6 +525,7 @@
     if (t === 'offen') return versuche(zeigeOffen);
     if (t === 'eingaenge') return versuche(() => zeigeEingaenge());
     if (t === 'mitglieder') return versuche(zeigeMitglieder);
+    if (t === 'verstorbene') return versuche(zeigeVerstorbene);
     if (t === 'listen') return zeigeListen();
     if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
     if (t === 'protokoll') return versuche(() => zeigeProtokoll());
@@ -661,14 +667,14 @@
       pop.className = 'mpop';
       pop.innerHTML =
         '<div class="mk"><strong>' + esc(m.name) + '</strong> <span class="chip">' + esc(m.nr) + '</span> <span class="chip ' +
-          (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span></div>' +
+          chipFarbe(m.status) + '">' + esc(m.status) + '</span></div>' +
         '<div class="pg"><div class="pb"><h4>Person &amp; Kontakt</h4>' +
           zeile([v.anschrift]) + zeile([m.telefon, m.email]) +
           (v.geburtsdatum || v.vertreter ? '<div>' + (v.geburtsdatum ? 'geb. ' + esc(v.geburtsdatum) + alter : '') +
             (v.vertreter ? (v.geburtsdatum ? ' · ' : '') + 'Vertreter: ' + esc(v.vertreter) : '') + '</div>' : '') +
           '<h4 class="h2">Mitgliedschaft</h4>' +
           zeile([v.beitrag, m.eintritt && 'Eintritt ' + m.eintritt, m.status === 'Probezeit' && v.probezeitBis && 'Probezeit bis ' + v.probezeitBis,
-            v.austritt && 'Austritt ' + v.austritt]) +
+            v.austritt && (m.status === 'Verstorben' ? 'verstorben ' : 'Austritt ') + v.austritt]) +
         '</div><div class="pgr"><h4>Verband &amp; Versicherung</h4>' +
           zeile([v.dachverband, v.tarif, v.ueberVerein === 'Ja' ? 'über Verein versichert' : '']) +
           (v.versicherungBis || v.ueberVerein !== 'Ja' ? '<div>Versicherung gültig bis ' + (v.versicherungBis ? '<b>' + esc(v.versicherungBis) + '</b>' : fehlt) + '</div>' : '') +
@@ -686,6 +692,22 @@
     }, 250);
   }
   window.addEventListener('scroll', vorschauWeg, { passive: true });
+
+  /* ---------- Verstorbene (eigene Seite) ---------- */
+  async function zeigeVerstorbene() {
+    mitgliederCache = await rufe('adminMitglieder', token);
+    const tag = d => String(d || '').split('.').reverse().join('');
+    const liste = mitgliederCache.filter(m => m.status === 'Verstorben')
+      .sort((a, b) => tag(b.vorschau && b.vorschau.austritt) < tag(a.vorschau && a.vorschau.austritt) ? -1 : 1);
+    $('inhalt').innerHTML = '<h2>Verstorbene Mitglieder</h2>' +
+      '<div class="neben" style="margin-bottom:10px">Eintragen über das Mitglied: „Verstorben eintragen“. Sie bekommen keine Mails und keinen Einzug mehr und stehen in keiner Liste.</div>' +
+      '<div class="liste">' + (liste.length ? liste.map(m =>
+        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip grau">✝</span>' +
+        '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' +
+        esc(['Mitglied seit ' + (m.eintritt || '?'), m.vorschau && m.vorschau.austritt ? 'verstorben am ' + m.vorschau.austritt : ''].filter(Boolean).join(' · ')) +
+        '</div></div><span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Einträge.</div>') + '</div>';
+    document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => versuche(() => zeigeMitglied(el.dataset.nr))));
+  }
 
   async function zeigeMitglieder(frisch) {
     /* Schon einmal geladen? Dann Liste sofort zeigen und im Hintergrund auffrischen. */
@@ -723,10 +745,10 @@
       const q = $('suche').value.toLowerCase();
       const f = $('statusFilter').value;
       const treffer = mitgliederCache.filter(m =>
-        (f ? m.status === f : m.status !== 'Ausgetreten') &&
+        m.status !== 'Verstorben' && (f ? m.status === f : !ausgeschieden(m.status)) &&
         (!q || [m.name, m.ort, m.email, m.nr].join(' ').toLowerCase().indexOf(q) !== -1));
       $('mListe').innerHTML = treffer.length ? treffer.map(m =>
-        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span>' +
+        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span>' +
         '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('[data-nr]').forEach(el => {
@@ -807,15 +829,16 @@
     const name = [w.Vorname, w.Nachname].filter(Boolean).join(' ');
     let html = '<button class="b grau zurueck" id="zurueck">← Zurück</button>';
     html += '<h2>' + esc(name) + ' <span class="chip">' + esc(w['Mitglied-Nr.']) + '</span> <span class="chip ' +
-      (w.Status === 'Ausgetreten' ? 'rot' : w.Status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(w.Status) + '</span></h2>';
+      chipFarbe(w.Status) + '">' + esc(w.Status) + '</span></h2>';
 
     /* Status */
     html += '<div class="zeile">';
     if (w.Status === 'Probezeit') html += '<button class="b gruen" data-status="vollmitglied">Vollmitglied machen</button>';
-    if (w.Status !== 'Ausgetreten') html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>';
-    if (w.Status === 'Ausgetreten' && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
+    if (!ausgeschieden(w.Status)) html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>' +
+      '<button class="b grau" data-status="verstorben">Verstorben eintragen</button>';
+    if (ausgeschieden(w.Status) && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
       html += '<button class="b" data-status="dmfvGekuendigt">Beim DMFV gekündigt</button>';
-    if (w.Status === 'Ausgetreten') html += '<button class="b grau" data-status="reaktivieren">Austritt zurücknehmen</button>';
+    if (ausgeschieden(w.Status)) html += '<button class="b grau" data-status="reaktivieren">' + (w.Status === 'Verstorben' ? 'Verstorben zurücknehmen' : 'Austritt zurücknehmen') + '</button>';
     html += '<button class="b grau" id="ausVorlage">Brief/Mail aus Vorlage</button>';
     html += '</div>';
 
@@ -860,7 +883,7 @@
     const weitere = rest.length ? kachel(3, 'Weitere Angaben', rest.map(k => feld(k, 3)).join('')) : '';
     const verlauf = kachel(3, 'Verlauf & Bestätigungen', '<div style="grid-column:1/-1"><table class="info">' +
       ['Austritt', 'Satzung bestätigt', 'Flugplatzordnung bestätigt', 'Datenschutz bestätigt', 'Letzter Abgleich', 'Geändert am', 'Geändert von']
-        .map(k => '<tr><td>' + esc(k) + '</td><td>' + esc(deDatum(w[k]) || '—') + '</td></tr>').join('') + '</table></div>');
+        .map(k => '<tr><td>' + esc(k === 'Austritt' && w.Status === 'Verstorben' ? 'Verstorben am' : k) + '</td><td>' + esc(deDatum(w[k]) || '—') + '</td></tr>').join('') + '</table></div>');
     html += '<h2>Daten</h2><div class="spalten">' +
       '<div class="sp">' + person + mitgliedschaft + bemerkung + weitere + '</div>' +
       '<div class="sp gr">' + verband + bank + verlauf + '</div></div>';
@@ -927,7 +950,10 @@
       if (!verlassenOk()) return;
       const a = b.dataset.status;
       let datum = '';
-      if (a === 'austritt' || a === 'dmfvGekuendigt') {
+      if (a === 'verstorben') {
+        datum = prompt('Sterbedatum (JJJJ-MM-TT):', new Date().toISOString().slice(0, 10));
+        if (datum === null) return;
+      } else if (a === 'austritt' || a === 'dmfvGekuendigt') {
         const vorschlag = a === 'austritt' ? new Date().getFullYear() + '-12-31' : new Date().toISOString().slice(0, 10);
         datum = prompt(a === 'austritt' ? 'Austrittsdatum (JJJJ-MM-TT):' : 'Gekündigt am (JJJJ-MM-TT):', vorschlag);
         if (datum === null) return;
@@ -1023,7 +1049,7 @@
     const passend = x => jhvModus ? /jahreshauptversammlung/i.test(x.name) && !/^protokoll/i.test(x.name) : !/jahreshauptversammlung|vorstandssitzung/i.test(x.name);
     const holeVorlagen = async () => { const x = await rufe('adminVorlagen', token); x.vorlagen = x.vorlagen.filter(passend); return x; };
     let [v, alle] = await Promise.all([holeVorlagen(), rufe('adminMitglieder', token)]);
-    const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.status !== 'Ausgetreten').map(m => m.nr) : []));
+    const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => !ausgeschieden(m.status)).map(m => m.nr) : []));
     const extraWerte = Object.assign({}, opts.extra || {});
     let letztesFeld = null;
     const freie = [];
@@ -1088,7 +1114,7 @@
       $('eListe').innerHTML = treffer.length ? treffer.map(m =>
         '<label><input type="checkbox" class="eWahl" value="' + esc(m.nr) + '"' + (gewaehlt.has(m.nr) ? ' checked' : '') + '>' +
         '<span style="flex:1">' + esc(m.name) + ' <span class="neben">' + esc([m.ort, m.email || 'keine E-Mail'].filter(Boolean).join(' · ')) + '</span></span>' +
-        '<span class="chip ' + (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span></label>').join('')
+        '<span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span></label>').join('')
         : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('.eWahl').forEach(c => c.addEventListener('change', () => {
         if (c.checked) gewaehlt.add(c.value); else gewaehlt.delete(c.value);
@@ -1136,7 +1162,7 @@
       const a = b.dataset.auswahl;
       gewaehlt.clear();
       alle.forEach(m => {
-        if ((a === 'aktuell' && m.status !== 'Ausgetreten') || m.status === a) gewaehlt.add(m.nr);
+        if ((a === 'aktuell' && !ausgeschieden(m.status)) || m.status === a) gewaehlt.add(m.nr);
       });
       renderEmpf();
     }));
