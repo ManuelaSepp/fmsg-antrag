@@ -678,7 +678,7 @@
             v.austritt && (m.status === 'Verstorben' ? 'verstorben ' : 'Austritt ') + v.austritt]) +
         '</div><div class="pgr"><h4>Verband &amp; Versicherung</h4>' +
           zeile([v.dachverband, v.tarif, v.ueberVerein === 'Ja' ? 'über Verein versichert' : '']) +
-          (v.versicherungBis || v.ueberVerein !== 'Ja' ? '<div>Versicherung gültig bis ' + (v.versicherungBis ? '<b>' + esc(v.versicherungBis) + '</b>' : fehlt) + '</div>' : '') +
+          (v.versicherungBis || v.ueberVerein !== 'Ja' ? '<div>Versicherung gültig bis ' + (v.versicherungBis ? '<b>' + esc(v.versicherungBis) + '</b>' : (v.versicherungPflicht ? fehlt : '–')) + '</div>' : '') +
           '<div>Kenntnisnachweis bis ' + (v.kenntnisBis ? '<b>' + esc(v.kenntnisBis) + '</b>' : fehlt) + '</div>' +
           '<h4 class="h2">Bank / SEPA</h4>' +
           zeile([v.mandat && 'Mandat ' + v.mandat, v.iban4 && 'IBAN …' + v.iban4]) +
