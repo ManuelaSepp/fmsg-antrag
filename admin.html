@@ -829,7 +829,7 @@
     const w = r.werte;
     const name = [w.Vorname, w.Nachname].filter(Boolean).join(' ');
     const pos = navListe.indexOf(String(nr));
-    let html = '<div class="zeile" style="margin-bottom:14px"><button class="b grau" id="zurueck">← Zurück</button>';
+    let html = '<div class="zeile" style="margin-bottom:14px"><button class="b grau" id="zurueck">← Zur Liste</button>';
     if (pos !== -1 && navListe.length > 1) {
       html += '<span style="flex:1"></span><button class="b grau" id="navVor"' + (pos === 0 ? ' disabled' : '') + '>◀ Voriges</button>' +
         '<span class="neben">' + (pos + 1) + ' von ' + navListe.length + '</span>' +
