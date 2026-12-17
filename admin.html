@@ -892,7 +892,9 @@
       if (r.editierbar.indexOf(k) === -1) return '';
       benutzt.add(k);
       const datum = r.datumsfelder.indexOf(k) !== -1;
-      const ctl = k === 'Bemerkung'
+      const ctl = k === 'Fliegt nicht'
+        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>Nein</option><option value="Ja"' + (w[k] === 'Ja' ? ' selected' : '') + '>Ja – keine Meldungen zu eID, Kenntnisnachweis, Versicherung</option></select>'
+        : k === 'Bemerkung'
         ? '<textarea data-feld="' + esc(k) + '">' + esc(w[k]) + '</textarea>'
         : '<input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '">';
       return '<div style="grid-column:span ' + breite + '" title="' + esc(k) + '">' + (k === 'Bemerkung' ? '' : '<label>' + esc(kurz[k] || k) + '</label>') + ctl + '</div>';
@@ -903,7 +905,7 @@
       feld('Telefon', 3) + feld('Geburtsdatum', 3) + feld('E-Mail', 6) +
       '<div class="unter">Gesetzlicher Vertreter (nur bei Minderjährigen)</div>' +
       feld('Vertreter Name', 3) + feld('Vertreter Telefon', 3) + feld('Vertreter E-Mail', 6));
-    const mitgliedschaft = kachel(2, 'Mitgliedschaft', feld('Beitragskategorie', 2) + feld('Eintritt', 2) + feld('Probezeit bis', 2));
+    const mitgliedschaft = kachel(2, 'Mitgliedschaft', feld('Beitragskategorie', 2) + feld('Eintritt', 2) + feld('Probezeit bis', 2) + feld('Fliegt nicht', 6));
     const verband = kachel(1, 'Verband & Versicherung',
       feld('Dachverband', 2) + feld('DMFV-Tarif', 2) + feld('Über Verein versichert', 2) + feld('Verbands-Mitgliedsnr.', 3) + feld('eID', 3) +
       feld('Versicherung gültig bis', 3) + feld('DMFV gekündigt am', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3));
@@ -1118,7 +1120,6 @@
       '<div class="zeile"><input id="eSuche" placeholder="Suchen: Name, Ort …" style="flex:1;min-width:180px">' +
       '<button class="b grau" data-auswahl="aktuell">Alle aktuellen</button>' +
       '<button class="b grau" data-auswahl="Probezeit">Nur Probezeit</button>' +
-      '<button class="b grau" data-auswahl="dmfv" title="Aktuelle Mitglieder, die über den Verein beim DMFV sind">Nur DMFV über den Verein</button>' +
       '<button class="b grau" data-auswahl="Ausgetreten">Ausgetretene</button>' +
       '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
       '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
@@ -1217,8 +1218,6 @@
       gewaehlt.clear();
       alle.forEach(m => {
         if ((a === 'aktuell' && m.imVerein) || m.status === a) gewaehlt.add(m.nr);
-        /* DMFV über den Verein: nur aktuelle Mitglieder (keine Ausgetretenen/Verstorbenen) */
-        else if (a === 'dmfv' && m.imVerein && m.vorschau && m.vorschau.dachverband === 'DMFV' && m.vorschau.ueberVerein === 'Ja') gewaehlt.add(m.nr);
       });
       renderEmpf();
     }));
