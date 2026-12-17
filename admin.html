@@ -1069,7 +1069,8 @@
     const passend = x => jhvModus ? /jahreshauptversammlung/i.test(x.name) && !/^protokoll/i.test(x.name) : !/jahreshauptversammlung|vorstandssitzung/i.test(x.name);
     const holeVorlagen = async () => { const x = await rufe('adminVorlagen', token); x.vorlagen = x.vorlagen.filter(passend); return x; };
     let [v, alle] = await Promise.all([holeVorlagen(), rufe('adminMitglieder', token)]);
-    const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => !ausgeschieden(m.status)).map(m => m.nr) : []));
+    alle = alle.filter(m => m.status !== 'Verstorben');   /* Verstorbene bekommen keine Briefe/Mails */
+    const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.imVerein).map(m => m.nr) : []));
     const extraWerte = Object.assign({}, opts.extra || {});
     let letztesFeld = null;
     const freie = [];
@@ -1182,7 +1183,7 @@
       const a = b.dataset.auswahl;
       gewaehlt.clear();
       alle.forEach(m => {
-        if ((a === 'aktuell' && !ausgeschieden(m.status)) || m.status === a) gewaehlt.add(m.nr);
+        if ((a === 'aktuell' && m.imVerein) || m.status === a) gewaehlt.add(m.nr);
       });
       renderEmpf();
     }));
