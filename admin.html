@@ -166,7 +166,7 @@
     <button data-tab="mitglieder">Mitglieder</button>
     <button data-tab="listen">Listen</button>
     <button data-tab="vorlagen">Briefe &amp; Mails</button>
-    <button data-tab="protokoll">Protokoll</button>
+    <button data-tab="protokoll">Änderungslog</button>
   </nav>
   <main>
     <div class="karte">
@@ -502,7 +502,7 @@
       '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button>' +
       '<button class="b rot" id="testOeffnen">Testdaten löschen</button></div>';
     html += '<div id="testForm" class="box hidden"><strong>Testdaten löschen (nur vor dem Start)</strong>' +
-      '<div class="neben" style="margin:6px 0">Leert die Blätter Mitglieder, Eingänge und Protokoll, legt die Ordner der Test-Anträge in den Papierkorb und macht alle verschickten Links ungültig. ' +
+      '<div class="neben" style="margin:6px 0">Leert die Blätter Mitglieder, Eingänge und Änderungslog, legt die Ordner der Test-Anträge in den Papierkorb und macht alle verschickten Links ungültig. ' +
       'Einstellungen und Vorlagen bleiben. Vorher wird automatisch eine Sicherungskopie der Tabelle im App-Ordner angelegt. Nach dem Bestandsimport ist das gesperrt.</div>' +
       '<div class="zeile"><button class="b grau" id="testZaehlen">Was würde gelöscht?</button></div><div id="testErg"></div></div>';
     html += '<div id="importForm" class="box hidden"><strong>Bestandsliste einfügen</strong>' +
@@ -566,7 +566,7 @@
       const r = await rufe('adminTestdatenLoeschen', token, '');
       const a = r.anzahl;
       $('testErg').innerHTML = '<div class="box" style="background:var(--gelb);margin-top:8px">Es würden gelöscht: ' +
-        a.mitglieder + ' Mitglieder, ' + a.eingaenge + ' Eingänge, ' + a.protokoll + ' Protokollzeilen, ' + a.ordner + ' Ordner (Papierkorb), ' + a.links + ' Links.</div>' +
+        a.mitglieder + ' Mitglieder, ' + a.eingaenge + ' Eingänge, ' + a.protokoll + ' Änderungslog-Zeilen, ' + a.ordner + ' Ordner (Papierkorb), ' + a.links + ' Links.</div>' +
         '<label>Zum Bestätigen LÖSCHEN eintippen</label><input id="testWort" autocomplete="off">' +
         '<div class="zeile" style="margin-top:8px"><button class="b rot" id="testLoeschen">Endgültig löschen</button></div>';
       $('testLoeschen').addEventListener('click', () => versuche(async () => {
@@ -692,7 +692,7 @@
 
     /* Änderungsprotokoll (eingeklappt) */
     const prot = r.protokoll || [];
-    html += '<details class="klapp"><summary>Änderungsprotokoll (' + prot.length + ')' +
+    html += '<details class="klapp"><summary>Änderungslog (' + prot.length + ')' +
       (prot.length ? ' <span class="neben">– zuletzt ' + esc(prot[0].zeit) + ', ' + esc(prot[0].wer === 'System' ? 'automatisch' : prot[0].wer) + '</span>' : '') +
       '</summary><div class="klapp-in">' +
       (prot.length ? '<div class="prot">' + prot.map(p => protZeile(p, false)).join('') + '</div>' : '<div class="leer">Noch keine Einträge.</div>') +
