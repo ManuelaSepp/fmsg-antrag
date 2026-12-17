@@ -962,6 +962,9 @@
       '<label for="vText">Text</label><textarea id="vText"></textarea>' +
       '<div class="neben" style="margin:8px 0 4px">Platzhalter anklicken, um ihn an der Cursorstelle einzufügen. Eigene Platzhalter wie {Einzugsdatum} werden unten abgefragt.</div>' +
       '<div>' + v.platzhalter.map(p => '<button type="button" class="chip ph" title="' + esc(p.erklaerung) + '" data-ph="' + esc(p.name) + '">{' + esc(p.name) + '}</button>').join('') + '</div>' +
+      '<div id="vAnredeBox" class="box hidden"><label for="vAnrede">Anrede für alle (leer = automatisch: Mitglieder „Hallo Vorname“, weitere Empfänger „Guten Tag Vorname Nachname“ bzw. „Sehr geehrte Damen und Herren“)</label>' +
+      '<input id="vAnrede" list="vAnredeListe" style="width:100%" placeholder="z. B. Liebe Mitglieder"><datalist id="vAnredeListe">' +
+      '<option value="Liebe Mitglieder"><option value="Liebe Modellflieger"><option value="Sehr geehrte Damen und Herren"></datalist></div>' +
       '<div id="vExtra"></div>' +
       '<h2>3. Erstellen</h2>' +
       '<div class="zeile"><button class="b grau" id="vVorschau">Vorschau</button>' +
@@ -1060,6 +1063,7 @@
 
     /* Eigene Platzhalter → Eingabefelder (ein Wert für alle Empfänger) */
     function zusatzfelder() {
+      $('vAnredeBox').classList.toggle('hidden', !/\{\s*anrede\s*\}/i.test($('vBetreff').value + $('vText').value));
       document.querySelectorAll('[data-extra]').forEach(el => { extraWerte[el.dataset.extra] = el.value; });
       const k = bekannt();
       const namen = [];
@@ -1081,6 +1085,7 @@
     }));
     const extra = () => {
       const o = {};
+      if ($('vAnrede').value.trim()) o.Anrede = $('vAnrede').value.trim();
       document.querySelectorAll('[data-extra]').forEach(el => { o[el.dataset.extra] = el.value; });
       return o;
     };
