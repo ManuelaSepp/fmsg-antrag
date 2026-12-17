@@ -1406,7 +1406,7 @@
 
     /* Tagesordnung als Aushang */
     $('jToDruck').addEventListener('click', () => versuche(async () => {
-      const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}' };
+      const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}\n\nÜber Eure zahlreiche Anwesenheit würden wir uns sehr freuen.\n\nEure Vorstandschaft' };
       const w = werte();
       await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
         '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>');
