@@ -979,13 +979,13 @@
       '<div id="vExtra"></div>' +
       '<h2>3. Erstellen</h2>' +
       '<div class="zeile"><button class="b grau" id="vVorschau">Vorschau</button>' +
-      '<button class="b" id="vDrucken">Brief drucken / als PDF</button>' +
+      '<button class="b" id="vDrucken">Brief drucken / Vorschau</button>' +
       '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="vOhne"> Ohne Anschrift drucken (1 Blatt für Aushang/Tischvorlage)</label>' +
       '<button class="b gruen" id="vMail">E-Mail senden</button></div>' +
       '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). ' +
-      'statt Drucker geht auch „Als PDF speichern“. Jeder Brief wird zusätzlich als PDF in Drive abgelegt (Mitgliedsordner bzw. Ordner „Briefe“) und nach 2 Jahren gelöscht, Kündigung/Ausschluss/Mahnung nach 3 Jahren. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
+      'statt Drucker geht auch „Als PDF speichern“. Nach dem Drucken mit „Fertig: in Drive ablegen“ als PDF ablegen (Mitgliedsordner bzw. Ordner „Briefe“) und nach 2 Jahren gelöscht, Kündigung/Ausschluss/Mahnung nach 3 Jahren. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
       'E-Mail: geht an das Mitglied, bei Minderjährigen auch an die Eltern. Heute noch möglich: ' + esc(v.mailRest) + ' E-Mails.</div>' +
-      '<div id="vErg" style="margin-top:12px"></div>';
+      '<div id="vAblage" style="margin-top:12px"></div><div id="vErg" style="margin-top:12px"></div>';
     $('inhalt').innerHTML = html;
 
     /* Empfänger */
@@ -1152,6 +1152,7 @@
     }
     let zTimer = null;
     ['vBetreff', 'vText'].forEach(id => $(id).addEventListener('input', () => {
+      $('vAblage').innerHTML = '';  // geänderter Text: alte Druckfassung nicht mehr ablegen
       clearTimeout(zTimer); zTimer = setTimeout(zusatzfelder, 400);
     }));
     const extra = () => {
@@ -1210,22 +1211,27 @@
       const bild = $('druck').querySelector('img');
       if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
       setTimeout(() => window.print(), 100);
-      meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet. Ablage in Drive läuft …', 'ok');
-      // Danach als PDF in Drive ablegen (Mitgliedsordner bzw. Ordner „Briefe“), in Paketen.
-      (async () => {
+      // Ablage in Drive erst auf Knopfdruck, wenn die Fassung endgültig ist
+      // (das Druckfenster des Browsers dient als PDF-Vorschau).
+      const ablegen = async () => {
         let ok = 0; const fe = [];
         for (let i = 0; i < r.briefe.length; i += 20) {
           try {
-            const x = await serverRuf('adminBriefeAblegen', [token, r.briefe.slice(i, i + 20).map(b => ({
+            const x = await rufe('adminBriefeAblegen', token, r.briefe.slice(i, i + 20).map(b => ({
               nr: b.nr, name: b.name, anschrift: ohne ? [] : b.anschrift, betreff: b.betreff, text: b.text
             })), r.absender, (r.ort ? r.ort + ', ' : '') + r.heute,
-              ($('vWahl').selectedOptions[0] || {}).textContent || '', jhvModus ? opts.jhv.jahr : '']);
+              ($('vWahl').selectedOptions[0] || {}).textContent || '', jhvModus ? opts.jhv.jahr : '');
             ok += x.abgelegt; fe.push(...x.fehler);
           } catch (e) { fe.push(fehlerText(e)); }
         }
-        meldung(r.briefe.length + ' Brief(e) gedruckt, ' + ok + ' als PDF in Drive abgelegt' +
-          (fe.length ? '. Nicht abgelegt: ' + fe.join('; ') : '.'), fe.length ? 'fehler' : 'ok');
-      })();
+        $('vAblage').innerHTML = '';
+        meldung(ok + ' Brief(e) als PDF in Drive abgelegt' + (fe.length ? '. Nicht abgelegt: ' + fe.join('; ') : '.'), fe.length ? 'fehler' : 'ok');
+      };
+      $('vAblage').innerHTML = '<div class="box" style="background:#f3f8ff">Ist das die endgültige Fassung? ' +
+        '<button class="b gruen" id="vAblegen">Fertig: ' + r.briefe.length + ' Brief(e) in Drive ablegen</button> ' +
+        '<span class="neben">Sonst einfach Text ändern und erneut auf „Brief drucken / Vorschau“ klicken – abgelegt wird nur, was du hier bestätigst.</span></div>';
+      $('vAblegen').addEventListener('click', () => versuche(ablegen));
+      meldung(r.briefe.length + ' Brief(e) in der Druckvorschau. Noch nicht in Drive abgelegt.', 'ok');
       if (jhvModus && /^einladung/i.test($('vWahl').selectedOptions[0].textContent)) jhvEinladungVermerken(opts.jhv, ohne ? 'Einladung gedruckt (Aushang)' : r.briefe.length + ' Brief(e) gedruckt');
     }));
 
