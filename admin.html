@@ -944,6 +944,10 @@
       '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
       '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
       '<details class="box" id="fBox"><summary><strong>Weitere Empfänger (keine Mitglieder)</strong> <span class="neben">z. B. Gemeinde, Grundstückseigentümer, Gäste – wird nicht gespeichert</span></summary>' +
+      '<div class="zeile" style="margin-top:10px"><select id="abWahl" style="flex:1;min-width:220px"><option value="">– Adressbuch: Kontakt wählen –</option></select>' +
+      '<button class="b grau" id="abDazu">Als Empfänger hinzufügen</button>' +
+      '<button class="b grau" id="abLaden">Zum Bearbeiten laden</button>' +
+      '<button class="b grau" id="abLoeschen">Aus Adressbuch löschen</button></div>' +
       '<div class="raster" style="margin-top:10px">' +
       '<div><label>Anrede (leer = „Hallo Vorname“ bzw. „Sehr geehrte Damen und Herren“)</label><input id="fAnrede" placeholder="Sehr geehrter Herr Huber"></div>' +
       '<div><label>Firma / Behörde (optional)</label><input id="fZusatz"></div>' +
@@ -951,7 +955,8 @@
       '<div><label>Straße und Hausnummer</label><input id="fStrasse"></div>' +
       '<div><label>PLZ</label><input id="fPlz" inputmode="numeric"></div><div><label>Ort</label><input id="fOrt"></div>' +
       '<div><label>E-Mail (nur für E-Mail nötig)</label><input id="fEmail" type="email"></div></div>' +
-      '<div class="zeile" style="margin-top:10px"><button class="b grau" id="fDazu">Empfänger hinzufügen</button></div>' +
+      '<div class="zeile" style="margin-top:10px"><button class="b grau" id="fDazu">Empfänger hinzufügen</button>' +
+      '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="fMerken"> Auch im Adressbuch speichern</label></div>' +
       '<div id="fListe"></div></details>' +
       '<h2>2. Vorlage und Text</h2>' +
       '<div class="zeile"><select id="vWahl" style="min-width:260px">' + optionen() + '</select>' +
@@ -1019,7 +1024,41 @@
       renderEmpf();
     }));
     renderEmpf();
-    $('fDazu').addEventListener('click', () => {
+    /* Adressbuch (weitere Empfänger) – wird beim ersten Aufklappen geladen. */
+    let adressbuch = null;
+    const abFelder = ['anrede', 'zusatz', 'vorname', 'nachname', 'strasse', 'plz', 'ort', 'email'];
+    const abIds = { anrede: 'fAnrede', zusatz: 'fZusatz', vorname: 'fVorname', nachname: 'fNachname', strasse: 'fStrasse', plz: 'fPlz', ort: 'fOrt', email: 'fEmail' };
+    const abLaden = async (waehle) => {
+      adressbuch = await rufe('adminAdressbuch', token);
+      $('abWahl').innerHTML = '<option value="">– Adressbuch: Kontakt wählen (' + adressbuch.length + ') –</option>' +
+        adressbuch.map((e, i) => '<option value="' + i + '">' + esc(e.name) + '</option>').join('');
+      const i = adressbuch.findIndex(e => e.name === waehle);
+      if (i >= 0) $('abWahl').value = String(i);
+    };
+    $('fBox').addEventListener('toggle', () => { if ($('fBox').open && !adressbuch) versuche(() => abLaden()); });
+    const abGewaehlt = () => {
+      const e = adressbuch && adressbuch[$('abWahl').value];
+      if (!e) throw new Error('Bitte zuerst einen Kontakt aus dem Adressbuch wählen.');
+      return e;
+    };
+    $('abDazu').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      const f = {}; abFelder.forEach(k => { f[k] = e[k] || ''; });
+      freie.push(f); renderFrei(); meldung(e.name + ' als Empfänger hinzugefügt.', 'ok');
+    }));
+    $('abLaden').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      abFelder.forEach(k => { $(abIds[k]).value = e[k] || ''; });
+      $('fMerken').checked = true;
+    }));
+    $('abLoeschen').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      if (!confirm('„' + e.name + '“ aus dem Adressbuch löschen?')) return;
+      await rufe('adminAdressbuchLoeschen', token, e.name);
+      await abLaden(); meldung('Kontakt gelöscht.', 'ok');
+    }));
+
+    $('fDazu').addEventListener('click', () => versuche(async () => {
       const f = {
         anrede: $('fAnrede').value.trim(), zusatz: $('fZusatz').value.trim(), vorname: $('fVorname').value.trim(),
         nachname: $('fNachname').value.trim(), strasse: $('fStrasse').value.trim(), plz: $('fPlz').value.trim(),
@@ -1027,11 +1066,18 @@
       };
       if (!f.vorname && !f.nachname && !f.zusatz) { meldung('Bitte mindestens einen Namen oder eine Firma eintragen.', 'fehler'); return; }
       if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) { meldung('Die E-Mail-Adresse sieht nicht richtig aus.', 'fehler'); return; }
+      let hinweis = '';
+      if ($('fMerken').checked) {
+        const g = await rufe('adminAdressbuchSpeichern', token, f);
+        await abLaden(g.name);
+        hinweis = g.neu ? ' Im Adressbuch gespeichert.' : ' Adressbuch-Eintrag aktualisiert.';
+      }
       freie.push(f);
       ['fAnrede', 'fZusatz', 'fVorname', 'fNachname', 'fStrasse', 'fPlz', 'fOrt', 'fEmail'].forEach(id => { $(id).value = ''; });
-      meldung('');
+      $('fMerken').checked = false;
+      meldung(hinweis ? 'Empfänger hinzugefügt.' + hinweis : '', hinweis ? 'ok' : '');
       renderFrei();
-    });
+    }));
 
     /* Vorlage wählen */
     const ladeVorlage = () => {
