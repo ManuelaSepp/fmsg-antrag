@@ -168,11 +168,11 @@
     /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
     /* Seitenrand oben/unten 0: dann druckt der Browser keine Kopf-/Fußzeilen
        (Datum, Adresse, Seitenzahl). Den Abstand macht #druck selbst, auf jeder Seite. */
-    @page { size: A4; margin: 0 20mm; }
+    @page { size: A4; margin: 0; }
     @media print {
       body { background: #fff; margin: 0; }
       body > *:not(#druck) { display: none !important; }
-      #druck { display: block; padding: 15mm 0 18mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+      #druck { display: block; padding: 15mm 20mm 18mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     }
     .brief { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; color: #000; page-break-after: always; break-after: page; }
     .brief:last-child { page-break-after: auto; break-after: auto; }
@@ -184,6 +184,13 @@
     .brief .betreff { font-weight: 700; margin: 0 0 8mm 5mm; }
     .brief .text { margin-left: 5mm; white-space: pre-wrap; }
     .brief.ohne .kopf { height: 45mm; }
+    /* Falz- und Lochmarken (DIN 5008 Form B): 105 mm und 210 mm, Lochmarke 148,5 mm von oben,
+       5 mm vom linken Blattrand. #druck beginnt 15 mm unter der Blattkante, Rand links 20 mm
+       (als Innenabstand, weil der Browser im Seitenrand nichts druckt). */
+    .brief .marke { position: absolute; left: -15mm; width: 5mm; height: 0; border-top: 0.3mm solid #000; }
+    .brief .marke.loch { width: 8mm; }
+    .brief .marke.m1 { top: 90mm; } .brief .marke.m2 { top: 133.5mm; } .brief .marke.m3 { top: 195mm; }
+    @media screen { .brief .marke { display: none; } }
     .titel-mitte { text-align: center; font-weight: 700; text-decoration: underline; font-size: 12.5pt; margin: 0 0 8mm; }
     .dtext { margin-left: 5mm; }
     .dtext .zl { white-space: pre-wrap; min-height: 1.4em; }
@@ -1377,7 +1384,9 @@
       const logo = document.querySelector('header img');
       const logoHtml = logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
       $('druck').innerHTML = r.briefe.map(b =>
-        '<div class="brief' + (ohne ? ' ohne' : '') + '"><div class="kopf">' + logoHtml +
+        '<div class="brief' + (ohne ? ' ohne' : '') + '">' +
+        (ohne ? '' : '<div class="marke m1"></div><div class="marke loch m2"></div><div class="marke m3"></div>') +
+        '<div class="kopf">' + logoHtml +
         (ohne ? '' : '<div class="absender">' + esc(r.absender) + '</div>' +
         '<div class="anschrift">' + b.anschrift.map(esc).join('<br>') + '</div>') +
         (mitte && ohne ? '' : '<div class="datum">' + esc(r.ort ? r.ort + ', ' : '') + esc(r.heute) + '</div>') + '</div>' +
