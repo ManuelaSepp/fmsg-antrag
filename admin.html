@@ -245,6 +245,18 @@
   }
   window.addEventListener('beforeunload', e => { if (ungespeichert) { e.preventDefault(); e.returnValue = ''; } });
   let mitgliederCache = [];
+  let detailCache = {};   /* Mitglied-Nr. → Daten, im Hintergrund vorgeladen */
+  /* Liste und alle Mitgliedsdaten in einem Aufruf holen (läuft im Hintergrund). */
+  function vorabLaden() {
+    return serverRuf('adminMitgliederAlle', [token]).then(x => {
+      mitgliederCache = x.liste;
+      Object.keys(x.details).forEach(nr => {
+        const alt = detailCache[nr];
+        detailCache[nr] = Object.assign({}, x.details[nr], alt && alt.dateien ? { dateien: alt.dateien } : {});
+      });
+      return x;
+    });
+  }
 
   const ARTEN = {
     'Versicherung': 'Versicherungsnachweis',
@@ -400,6 +412,8 @@
   function abmelden(abgelaufen) {
     if (token && !abgelaufen) serverRuf('adminLogout', [token]).catch(() => {});
     token = '';
+    mitgliederCache = [];
+    detailCache = {};
     try { sessionStorage.removeItem('fmsgToken'); } catch (e) { /* egal */ }
     $('pwDialog').classList.add('hidden');
     $('app').classList.add('hidden');
@@ -411,6 +425,7 @@
     $('loginSeite').classList.add('hidden');
     $('app').classList.remove('hidden');
     zeigeTab('offen');
+    vorabLaden().catch(() => {});
   }
 
   // Vereinslogo auch auf der Anmeldeseite zeigen.
@@ -570,7 +585,7 @@
       const r = neu
         ? await rufe('adminAufnehmen', token, e.nr, $('notiz').value)
         : await rufe('adminUebernehmen', token, e.nr);
-      await zeigeMitglied(r.mitgliedNr);
+      await zeigeMitglied(r.mitgliedNr, 'frisch');
       meldung(neu ? 'Aufgenommen als ' + r.mitgliedNr + '.' : 'Übernommen.', 'ok');
     }));
     $('ablehnen').addEventListener('click', () => versuche(async () => {
@@ -586,6 +601,7 @@
   async function zeigeMitglieder(frisch) {
     /* Schon einmal geladen? Dann Liste sofort zeigen und im Hintergrund auffrischen. */
     const sofort = frisch !== true && mitgliederCache.length > 0;
+    if (frisch === true) detailCache = {};
     if (!sofort) mitgliederCache = await rufe('adminMitglieder', token);
     let html = '<div class="zeile"><input id="suche" placeholder="Suchen: Name, Ort, E-Mail …" style="flex:1;min-width:200px">' +
       '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option>Ausgetreten</option></select>' +
@@ -679,22 +695,28 @@
         eintritt: $('bEintritt').value, mandatsreferenz: $('bMandat').value
       });
       mitgliederCache = [];
-      await zeigeMitglied(r.nr);
+      await zeigeMitglied(r.nr, 'frisch');
       meldung('Angelegt als ' + r.nr + '.', 'ok');
     }));
     render();
     if (sofort) {
-      const neu = await rufe('adminMitglieder', token);
-      mitgliederCache = neu;
+      laden(true);
+      try { await vorabLaden(); } finally { laden(false); }
       if (mListe.isConnected) render();
-    }
+    } else vorabLaden().catch(() => {});
   }
 
   async function zeigeMitglied(nr, vorab) {
+    /* 'frisch' = nach einer Aktion: sicher vom Server holen. Sonst vorgeladene Daten
+       sofort zeigen und im Hintergrund prüfen, ob sich etwas geändert hat. */
+    const frisch = vorab === 'frisch';
+    if (frisch) vorab = undefined;
+    const ausCache = !vorab && !frisch && detailCache[nr] ? Object.assign({}, detailCache[nr]) : null;
     /* Dateiliste (Google Drive, langsam) gleichzeitig holen und später einsetzen. */
     const dateienHolen = vorab && vorab.dateien ? Promise.resolve(vorab.dateien) : serverRuf('adminMitgliedDateien', [token, nr]);
     dateienHolen.catch(() => {});
-    const r = vorab || await rufe('adminMitglied', token, nr, true);
+    const r = vorab || ausCache || await rufe('adminMitglied', token, nr, true);
+    detailCache[nr] = r;
     const w = r.werte;
     const name = [w.Vorname, w.Nachname].filter(Boolean).join(' ');
     let html = '<button class="b grau zurueck" id="zurueck">← Zurück</button>';
@@ -792,6 +814,7 @@
 
     $('inhalt').innerHTML = html;
     const dateienBox = $('dateienKlapp');
+    if (ausCache && ausCache.dateien) dateienZeigen(ausCache.dateien);
     dateienHolen.then(d => { if (dateienBox.isConnected) dateienZeigen(d); }, () => {
       if (dateienBox.isConnected) dateienBox.querySelector('.leer').textContent = 'Dateien konnten nicht geladen werden.';
     });
@@ -824,7 +847,7 @@
         if (datum === null) return;
       } else if (!confirm(b.textContent + '?')) return;
       await rufe('adminStatus', token, nr, a, datum);
-      await zeigeMitglied(nr);
+      await zeigeMitglied(nr, 'frisch');
       meldung('Gespeichert.', 'ok');
     })));
 
@@ -842,7 +865,7 @@
       ungespeichert = false;
       const y = window.scrollY;
       /* Server schickt den neuen Stand gleich mit; Dateien haben sich nicht geändert. */
-      await zeigeMitglied(nr, erg && erg.mitglied ? Object.assign({}, erg.mitglied, r.dateien ? { dateien: r.dateien } : {}) : undefined);
+      await zeigeMitglied(nr, erg && erg.mitglied ? Object.assign({}, erg.mitglied, r.dateien ? { dateien: r.dateien } : {}) : 'frisch');
       window.scrollTo(0, y);
       const zeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
       $('speicherHinweis').className = 'speicherhinweis ok';
@@ -870,9 +893,23 @@
       if (!f) { meldung('Bitte eine Datei auswählen.', 'fehler'); return; }
       const datei = await datei64(f);
       await rufe('adminNachweisHochladen', token, nr, $('nwArt').value, datei, $('nwBis').value, $('nwNr').value);
-      await zeigeMitglied(nr);
+      await zeigeMitglied(nr, 'frisch');
       meldung('Nachweis gespeichert.', 'ok');
     }));
+
+    /* Aus dem Vorab-Speicher gezeigt? Im Hintergrund nachsehen, ob jemand inzwischen
+       etwas geändert hat, und nur dann still neu zeichnen (nicht beim Tippen). */
+    if (ausCache) {
+      const knopf = $('speichern');
+      serverRuf('adminMitglied', [token, nr, true]).then(neu => {
+        const alt = { werte: ausCache.werte, protokoll: ausCache.protokoll };
+        if (JSON.stringify(alt) === JSON.stringify({ werte: neu.werte, protokoll: neu.protokoll })) return;
+        detailCache[nr] = Object.assign({}, neu, r.dateien ? { dateien: r.dateien } : {});
+        if (!knopf.isConnected || ungespeichert) return;
+        const y = window.scrollY;
+        zeigeMitglied(nr, detailCache[nr]).then(() => window.scrollTo(0, y));
+      }, () => {});
+    }
   }
 
   /* ---------- Listen ---------- */
