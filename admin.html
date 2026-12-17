@@ -927,6 +927,7 @@
     const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.status !== 'Ausgetreten').map(m => m.nr) : []));
     const extraWerte = Object.assign({}, opts.extra || {});
     let letztesFeld = null;
+    const freie = [];
 
     const bekannt = () => new Set(v.platzhalter.map(p => p.name.toLowerCase()).concat(v.felder.map(f => f.toLowerCase())));
     const optionen = () => '<option value="">– leere Vorlage –</option>' +
@@ -942,6 +943,16 @@
       '<button class="b grau" data-auswahl="Ausgetreten">Ausgetretene</button>' +
       '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
       '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
+      '<details class="box" id="fBox"><summary><strong>Weitere Empfänger (keine Mitglieder)</strong> <span class="neben">z. B. Gemeinde, Grundstückseigentümer, Gäste – wird nicht gespeichert</span></summary>' +
+      '<div class="raster" style="margin-top:10px">' +
+      '<div><label>Anrede (leer = „Hallo Vorname“ bzw. „Sehr geehrte Damen und Herren“)</label><input id="fAnrede" placeholder="Sehr geehrter Herr Huber"></div>' +
+      '<div><label>Firma / Behörde (optional)</label><input id="fZusatz"></div>' +
+      '<div><label>Vorname</label><input id="fVorname"></div><div><label>Nachname</label><input id="fNachname"></div>' +
+      '<div><label>Straße und Hausnummer</label><input id="fStrasse"></div>' +
+      '<div><label>PLZ</label><input id="fPlz" inputmode="numeric"></div><div><label>Ort</label><input id="fOrt"></div>' +
+      '<div><label>E-Mail (nur für E-Mail nötig)</label><input id="fEmail" type="email"></div></div>' +
+      '<div class="zeile" style="margin-top:10px"><button class="b grau" id="fDazu">Empfänger hinzufügen</button></div>' +
+      '<div id="fListe"></div></details>' +
       '<h2>2. Vorlage und Text</h2>' +
       '<div class="zeile"><select id="vWahl" style="min-width:260px">' + optionen() + '</select>' +
       '<button class="b grau" id="vSpeichern">Als Vorlage speichern</button>' +
@@ -979,8 +990,21 @@
       zaehle();
     };
     const zaehle = () => {
-      const ohne = alle.filter(m => gewaehlt.has(m.nr) && !m.email).length;
-      $('eAnzahl').textContent = gewaehlt.size + ' ausgewählt' + (ohne ? ', davon ' + ohne + ' ohne E-Mail-Adresse' : '') + '.';
+      const ohne = alle.filter(m => gewaehlt.has(m.nr) && !m.email).length + freie.filter(f => !f.email).length;
+      $('eAnzahl').textContent = (gewaehlt.size + freie.length) + ' ausgewählt' +
+        (freie.length ? ' (davon ' + freie.length + ' weitere)' : '') +
+        (ohne ? ', ' + ohne + ' ohne E-Mail-Adresse' : '') + '.';
+    };
+    const fNamen = f => [f.zusatz, [f.vorname, f.nachname].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const renderFrei = () => {
+      $('fListe').innerHTML = freie.map((f, i) =>
+        '<div class="zeile" style="margin:6px 0 0"><span style="flex:1"><b>' + esc(fNamen(f)) + '</b> <span class="neben">' +
+        esc([f.strasse, [f.plz, f.ort].filter(Boolean).join(' '), f.email].filter(Boolean).join(' · ')) + '</span></span>' +
+        '<button class="b grau" data-weg="' + i + '">Entfernen</button></div>').join('');
+      document.querySelectorAll('[data-weg]').forEach(b => b.addEventListener('click', () => {
+        freie.splice(Number(b.dataset.weg), 1); renderFrei();
+      }));
+      zaehle();
     };
     $('eSuche').addEventListener('input', renderEmpf);
     document.querySelectorAll('[data-auswahl]').forEach(b => b.addEventListener('click', () => {
@@ -992,6 +1016,19 @@
       renderEmpf();
     }));
     renderEmpf();
+    $('fDazu').addEventListener('click', () => {
+      const f = {
+        anrede: $('fAnrede').value.trim(), zusatz: $('fZusatz').value.trim(), vorname: $('fVorname').value.trim(),
+        nachname: $('fNachname').value.trim(), strasse: $('fStrasse').value.trim(), plz: $('fPlz').value.trim(),
+        ort: $('fOrt').value.trim(), email: $('fEmail').value.trim()
+      };
+      if (!f.vorname && !f.nachname && !f.zusatz) { meldung('Bitte mindestens einen Namen oder eine Firma eintragen.', 'fehler'); return; }
+      if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) { meldung('Die E-Mail-Adresse sieht nicht richtig aus.', 'fehler'); return; }
+      freie.push(f);
+      ['fAnrede', 'fZusatz', 'fVorname', 'fNachname', 'fStrasse', 'fPlz', 'fOrt', 'fEmail'].forEach(id => { $(id).value = ''; });
+      meldung('');
+      renderFrei();
+    });
 
     /* Vorlage wählen */
     const ladeVorlage = () => {
@@ -1050,7 +1087,7 @@
     const auswahl = () => {
       // Reihenfolge wie in der Liste, nur vorhandene Nummern.
       const nrs = alle.filter(m => gewaehlt.has(m.nr)).map(m => m.nr);
-      if (!nrs.length) throw new Error('Bitte oben mindestens einen Empfänger auswählen.');
+      if (!nrs.length && !freie.length) throw new Error('Bitte oben mindestens einen Empfänger auswählen oder unter „Weitere Empfänger“ eintragen.');
       if (!$('vText').value.trim()) throw new Error('Der Text ist leer.');
       return nrs;
     };
@@ -1063,9 +1100,10 @@
     /* Vorschau */
     $('vVorschau').addEventListener('click', () => versuche(async () => {
       const nrs = auswahl();
-      const r = await rufe('adminSerienbrief', token, nrs.slice(0, 1), $('vBetreff').value, $('vText').value, extra());
+      const gesamt = nrs.length + freie.length;
+      const r = await rufe('adminSerienbrief', token, nrs.slice(0, 1), $('vBetreff').value, $('vText').value, extra(), false, nrs.length ? [] : freie.slice(0, 1));
       const b = r.briefe[0];
-      $('vErg').innerHTML = '<div class="neben">Vorschau für ' + esc(b.name) + (nrs.length > 1 ? ' (1 von ' + nrs.length + ')' : '') + ':</div>' +
+      $('vErg').innerHTML = '<div class="neben">Vorschau für ' + esc(b.name) + (gesamt > 1 ? ' (1 von ' + gesamt + ')' : '') + ':</div>' +
         (b.fehlend.length ? '<div class="box" style="background:var(--gelb)">Ohne Wert: ' + esc(b.fehlend.join(', ')) + '</div>' : '') +
         '<div class="vorschau"><b>' + esc(b.betreff) + '</b>\n\n' + esc(b.text) + '</div>';
     }));
@@ -1075,8 +1113,8 @@
       const ohne = $('vOhne').checked;
       if (!$('vText').value.trim()) throw new Error('Der Text ist leer.');
       const nrs = ohne ? [] : auswahl();
-      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra(), ohne);
-      const ohneAdresse = ohne ? [] : r.briefe.filter(b => b.anschrift.length < 3).map(b => b.name);
+      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra(), ohne, ohne ? [] : freie);
+      const ohneAdresse = ohne ? [] : r.briefe.filter(b => b.anschrift.filter(z => !/^z\. Hd\./.test(z)).length < 3).map(b => b.name);
       const warnung = [fehlendText(r.briefe), ohneAdresse.length ? 'Ohne vollständige Anschrift: ' + ohneAdresse.join(', ') : '']
         .filter(Boolean).join('\n\n');
       if (warnung && !confirm(warnung + '\n\nTrotzdem drucken?')) return;
@@ -1104,7 +1142,7 @@
     $('vMail').addEventListener('click', () => versuche(async () => {
       const nrs = auswahl();
       if (!$('vBetreff').value.trim()) throw new Error('Bitte einen Betreff angeben.');
-      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra());
+      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra(), false, freie);
       const mit = r.briefe.filter(b => b.email);
       if (!mit.length) throw new Error('Keiner der Empfänger hat eine E-Mail-Adresse.');
       const ohne = r.briefe.length - mit.length;
@@ -1114,7 +1152,7 @@
         (fehlendText(r.briefe) ? '\n\n' + fehlendText(r.briefe) : '');
       if (!confirm(frage)) return;
       const vorlage = v.vorlagen[$('vWahl').value];
-      const e = await rufe('adminSerienmail', token, nrs, $('vBetreff').value, $('vText').value, extra(), vorlage ? vorlage.name : '');
+      const e = await rufe('adminSerienmail', token, nrs, $('vBetreff').value, $('vText').value, extra(), vorlage ? vorlage.name : '', freie);
       meldung(e.gesendet + ' E-Mail(s) verschickt.' +
         (e.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + e.ohneMail.join(', ') + '.' : '') +
         (e.fehler.length ? ' Fehler: ' + e.fehler.join('; ') : ''), e.fehler.length ? 'fehler' : 'ok');
