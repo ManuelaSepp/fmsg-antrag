@@ -151,11 +151,13 @@
     .anwliste tr { page-break-inside: avoid; }
     .anwliste thead { display: table-header-group; }
     /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
-    @page { size: A4; margin: 15mm 20mm 20mm 20mm; }
+    /* Seitenrand oben/unten 0: dann druckt der Browser keine Kopf-/Fußzeilen
+       (Datum, Adresse, Seitenzahl). Den Abstand macht #druck selbst, auf jeder Seite. */
+    @page { size: A4; margin: 0 20mm; }
     @media print {
-      body { background: #fff; }
+      body { background: #fff; margin: 0; }
       body > *:not(#druck) { display: none !important; }
-      #druck { display: block; }
+      #druck { display: block; padding: 15mm 0 18mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     }
     .brief { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; color: #000; page-break-after: always; break-after: page; }
     .brief:last-child { page-break-after: auto; break-after: auto; }
@@ -167,6 +169,19 @@
     .brief .betreff { font-weight: 700; margin: 0 0 8mm 5mm; }
     .brief .text { margin-left: 5mm; white-space: pre-wrap; }
     .brief.ohne .kopf { height: 45mm; }
+    .titel-mitte { text-align: center; font-weight: 700; text-decoration: underline; font-size: 12.5pt; margin: 0 0 8mm; }
+    .dtext { margin-left: 5mm; }
+    .dtext .zl { white-space: pre-wrap; min-height: 1.4em; }
+    .dtext .top { font-weight: 700; font-size: 11.5pt; margin: 5mm 0 1mm; break-after: avoid; page-break-after: avoid; }
+    .dtext .to-titel { font-weight: 700; text-align: center; margin: 2mm 0; }
+    .dtext.einladung { margin-left: 0; text-align: center; line-height: 1.7; }
+    .dtext.einladung .to-titel { text-decoration: underline; }
+    .dtext .liste-mitte { text-align: center; }
+    .dtext .liste-mitte ol { display: inline-block; text-align: left; margin: 2mm 0; padding-left: 6mm; line-height: 1.45; }
+    .dtext table.abst { border-collapse: collapse; margin: 3mm 0; min-width: 60%; break-inside: avoid; }
+    .dtext table.abst td { border: 1px solid #000; padding: 1mm 3mm; text-align: center; }
+    .dtext table.abst td:first-child { text-align: left; }
+    .dtext table.abst td.tk { font-weight: 700; }
     .brief.ohne .datum { top: 34mm; }
   </style>
 </head>
@@ -942,7 +957,7 @@
       '<button class="b" id="vDrucken">Brief drucken / als PDF</button>' +
       '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="vOhne"> Ohne Anschrift drucken (1 Blatt für Aushang/Tischvorlage)</label>' +
       '<button class="b gruen" id="vMail">E-Mail senden</button></div>' +
-      '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). Im Druckdialog „Kopf- und Fußzeilen“ ausschalten; ' +
+      '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). ' +
       'statt Drucker geht auch „Als PDF speichern“. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
       'E-Mail: geht an das Mitglied, bei Minderjährigen auch an die Eltern. Heute noch möglich: ' + esc(v.mailRest) + ' E-Mails.</div>' +
       '<div id="vErg" style="margin-top:12px"></div>';
@@ -984,7 +999,7 @@
       $('vBetreff').value = x ? x.betreff : '';
       $('vText').value = x ? x.text : '';
       $('vHinweis').textContent = x && x.hinweis ? 'Hinweis: ' + x.hinweis : '';
-      $('vOhne').checked = !!(x && /^tagesordnung/i.test(x.name));
+      $('vOhne').checked = !!(x && (/^tagesordnung/i.test(x.name) || (jhvModus && /^einladung/i.test(x.name))));
       zusatzfelder();
     };
     $('vWahl').addEventListener('change', ladeVorlage);
@@ -1065,22 +1080,24 @@
       const warnung = [fehlendText(r.briefe), ohneAdresse.length ? 'Ohne vollständige Anschrift: ' + ohneAdresse.join(', ') : '']
         .filter(Boolean).join('\n\n');
       if (warnung && !confirm(warnung + '\n\nTrotzdem drucken?')) return;
+      // JHV-Einladung/Tagesordnung mittig wie die bisherigen Aushänge des Vereins.
+      const mitte = jhvModus && /^(einladung|tagesordnung)/i.test(($('vWahl').selectedOptions[0] || {}).textContent || '');
       const logo = document.querySelector('header img');
       const logoHtml = logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
       $('druck').innerHTML = r.briefe.map(b =>
         '<div class="brief' + (ohne ? ' ohne' : '') + '"><div class="kopf">' + logoHtml +
         (ohne ? '' : '<div class="absender">' + esc(r.absender) + '</div>' +
         '<div class="anschrift">' + b.anschrift.map(esc).join('<br>') + '</div>') +
-        '<div class="datum">' + esc(r.ort ? r.ort + ', ' : '') + esc(r.heute) + '</div></div>' +
-        (b.betreff ? '<div class="betreff">' + esc(b.betreff) + '</div>' : '') +
-        '<div class="text">' + esc(b.text) + '</div></div>').join('');
+        (mitte && ohne ? '' : '<div class="datum">' + esc(r.ort ? r.ort + ', ' : '') + esc(r.heute) + '</div>') + '</div>' +
+        (mitte ? (b.betreff ? '<div class="titel-mitte">' + esc(ohne ? b.betreff.replace(/ am .*$/, '') : b.betreff) + '</div>' : '') + druckText(b.text, 'einladung')
+          : (b.betreff ? '<div class="betreff">' + esc(b.betreff) + '</div>' : '') + '<div class="text">' + esc(b.text) + '</div>') + '</div>').join('');
       const fertig = () => { $('druck').innerHTML = ''; window.removeEventListener('afterprint', fertig); };
       window.addEventListener('afterprint', fertig);
       const bild = $('druck').querySelector('img');
       if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
       setTimeout(() => window.print(), 100);
       meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet.', 'ok');
-      if (jhvModus && !ohne && /^einladung/i.test($('vWahl').selectedOptions[0].textContent)) jhvEinladungVermerken(opts.jhv, r.briefe.length + ' Brief(e) gedruckt');
+      if (jhvModus && /^einladung/i.test($('vWahl').selectedOptions[0].textContent)) jhvEinladungVermerken(opts.jhv, ohne ? 'Einladung gedruckt (Aushang)' : r.briefe.length + ' Brief(e) gedruckt');
     }));
 
     /* E-Mail senden */
@@ -1147,7 +1164,62 @@
   function fuelle(text, werte) {
     const w = {};
     Object.keys(werte).forEach(k => { w[k.toLowerCase()] = werte[k]; });
+    // Zeile nur aus einem leeren Platzhalter (z. B. {Ausweichtermin}) fällt weg.
+    text = String(text || '').split('\n').filter(z => {
+      const m = z.trim().match(/^\{([^{}\n]{1,60})\}$/);
+      return !(m && w[m[1].trim().toLowerCase()] === '');
+    }).join('\n');
     return String(text || '').replace(/\{([^{}\n]{1,60})\}/g, (g, n) => Object.prototype.hasOwnProperty.call(w, n.trim().toLowerCase()) ? w[n.trim().toLowerCase()] : g);
+  }
+  /* Protokoll-Entwurf je TOP im Stil der bisherigen Vereinsprotokolle. */
+  function protokollAbschnitte(to, w) {
+    const tops = String(to || '').split('\n').map(z => z.trim()).filter(Boolean);
+    const teile = tops.map(t => {
+      const text = [];
+      if (/begrüßung/i.test(t)) text.push('Beginn der Versammlung: ' + w['Uhrzeit'] + ' Uhr', 'Der erste Vorstand ________ begrüßt alle Anwesenden.');
+      if (/beschlussfähig/i.test(t)) text.push('Es waren insgesamt ' + w['Anwesend'] + ' Mitglieder anwesend, wovon ' + w['Stimmberechtigt anwesend'] + ' stimmberechtigt sind.',
+        'Somit sind wir ' + w['Beschlussfähigkeit'] + '.');
+      if (/entlastung/i.test(t)) text.push((/kassier/i.test(t) ? 'Der Kassier' : 'Die Vorstandschaft') + ' wurde mit ___ Ja-Stimmen, ___ Nein-Stimmen und ___ Enthaltungen entlastet.');
+      if (/wahl/i.test(t)) text.push('Zur Wahl stand: ________', '', '| Neuwahl ________ | ja | nein | enthalten', '| ________ | | |');
+      if (/^\d*\.?\s*ende/i.test(t)) text.push('Die Jahreshauptversammlung endete um ______ Uhr.');
+      if (!text.length) text.push('');
+      return t + '\n' + text.join('\n');
+    });
+    if (!tops.some(t => /ende/i.test(t))) teile.push('Die Jahreshauptversammlung endete um ______ Uhr.');
+    return teile.join('\n\n');
+  }
+  /* Text für den Druck: „Tagesordnung:“ als Überschrift, Zeilen mit | als Tabelle.
+     art 'protokoll': nummerierte Zeilen = fette TOP-Überschriften.
+     art 'einladung': alles mittig, nummerierte Zeilen als linksbündige Liste. */
+  function druckText(text, art) {
+    const zeilen = String(text || '').split('\n');
+    let html = '', i = 0;
+    while (i < zeilen.length) {
+      const z = zeilen[i];
+      if (/^\s*\|/.test(z)) {
+        const rows = [];
+        while (i < zeilen.length && /^\s*\|/.test(zeilen[i])) { rows.push(zeilen[i].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())); i++; }
+        const n = Math.max(...rows.map(r => r.length));
+        html += '<table class="abst">' + rows.map((r, k) => '<tr>' + Array.from({ length: n }, (_, c) =>
+          '<td' + (k === 0 ? ' class="tk"' : '') + '>' + esc(r[c] || '') + '</td>').join('') + '</tr>').join('') + '</table>';
+        continue;
+      }
+      if (/^\s*\d+\.\s+\S/.test(z)) {
+        if (art === 'einladung') {
+          const liste = [];
+          while (i < zeilen.length && /^\s*\d+\.\s+\S/.test(zeilen[i])) { liste.push(zeilen[i].trim()); i++; }
+          html += '<div class="liste-mitte"><ol>' + liste.map(l => '<li>' + esc(l.replace(/^\d+\.\s+/, '')) + '</li>').join('') + '</ol></div>';
+          continue;
+        }
+        html += '<div class="top">' + esc(z.trim()) + '</div>';
+      } else if (/^\s*Tagesordnung:\s*$/.test(z)) {
+        html += '<div class="to-titel">Tagesordnung:</div>';
+      } else {
+        html += '<div class="zl">' + (z.trim() ? esc(z) : '&nbsp;') + '</div>';
+      }
+      i++;
+    }
+    return '<div class="dtext ' + art + '">' + html + '</div>';
   }
   function tagesordnungMitPlatz(to) {
     return String(to || '').split('\n').filter(z => z.trim()).map(z =>
@@ -1190,7 +1262,9 @@
     const termin = '<div class="k s1"><h3>Termin &amp; Fristen</h3><div class="in">' +
       '<div style="grid-column:span 3"><label>Datum</label><input type="date" data-j="datum" value="' + esc(j.datum) + '"></div>' +
       '<div style="grid-column:span 3"><label>Uhrzeit</label><input data-j="uhrzeit" placeholder="19:00" value="' + esc(j.uhrzeit) + '"></div>' +
-      '<div style="grid-column:span 6"><label>Ort</label><input data-j="ort" placeholder="z. B. Gasthof …, Straße, Aschheim" value="' + esc(j.ort) + '"></div>' +
+      '<div style="grid-column:span 6"><label>Ort („Die Versammlung findet … statt.“)</label><input data-j="ort" placeholder="z. B. auf dem Modellflugplatz" value="' + esc(j.ort) + '"></div>' +
+      '<div style="grid-column:span 6"><label>Vorher (optional)</label><input data-j="vorprogramm" placeholder="z. B. Vorher gibt es ab 9:30 Uhr Weißwürste und Würstl." value="' + esc(j.vorprogramm) + '"></div>' +
+      '<div style="grid-column:span 6"><label>Ausweichtermin (optional)</label><input data-j="ausweich" placeholder="z. B. Ausweichtermin bei schlechtem Wetter: Samstag, 16.05." value="' + esc(j.ausweich) + '"></div>' +
       '<label style="grid-column:span 6;display:flex;gap:6px;align-items:center;margin:2px 0;color:var(--text);font-size:14px;white-space:normal">' +
       '<input type="checkbox" data-j="wahljahr"' + (j.wahljahr ? ' checked' : '') + ' style="width:auto"> Wahljahr (Neuwahlen alle 2 Jahre, § 10)</label>' +
       fristen + '</div></div>';
@@ -1233,7 +1307,7 @@
       '<div class="neben" id="jvHinweis" style="margin-bottom:6px"></div>' +
       '<label>Betreff / Überschrift</label><input id="jvBetreff" style="width:100%;margin-bottom:8px">' +
       '<label>Text</label><textarea id="jvText" style="min-height:240px"></textarea>' +
-      '<div class="neben" style="margin-top:6px">Platzhalter aus dem Reiter: {Datum der Versammlung}, {Uhrzeit}, {Ort der Versammlung}, {Antragsfrist}, {Tagesordnung}, ' +
+      '<div class="neben" style="margin-top:6px">Platzhalter aus dem Reiter: {Wochentag}, {Datum der Versammlung}, {Uhrzeit}, {Vorprogramm}, {Ausweichtermin}, {Protokoll-Abschnitte}, {Ort der Versammlung}, {Antragsfrist}, {Tagesordnung}, ' +
       '{Tagesordnung mit Platz}, {Anwesend}, {Mitgliederzahl}, {Stimmberechtigt anwesend}, {Beschlussfähig ab}, {Beschlussfähigkeit}, {Gäste}, {Einladung verschickt}. ' +
       'In Briefen/Mails gehen zusätzlich alle Platzhalter aus „Briefe &amp; Mails“, z. B. {Anrede}.</div></div></details>';
     $('inhalt').innerHTML = html;
@@ -1241,18 +1315,21 @@
     /* Werte aus dem Formular */
     const feld = k => document.querySelector('[data-j="' + k + '"]');
     const stand = () => ({
-      datum: feld('datum').value, uhrzeit: feld('uhrzeit').value.trim(), ort: feld('ort').value.trim(), wahljahr: feld('wahljahr').checked,
+      datum: feld('datum').value, uhrzeit: feld('uhrzeit').value.trim(), ort: feld('ort').value.trim(),
+      vorprogramm: feld('vorprogramm').value.trim(), ausweich: feld('ausweich').value.trim(), wahljahr: feld('wahljahr').checked,
       tagesordnung: feld('tagesordnung').value, gaeste: feld('gaeste').value.trim(), protokoll: feld('protokoll').value,
       // Abgehakte + frühere Mitglieder, die damals da waren (stehen nicht mehr in der Liste)
       anwesend: Array.from(document.querySelectorAll('.jAnw:checked')).map(c => c.value).concat(frueher)
     });
     const frueher = j.anwesend.filter(n => !d.mitglieder.some(m => m.nr === n));
-    const alt = JSON.stringify({ datum: j.datum, uhrzeit: j.uhrzeit, ort: j.ort, wahljahr: j.wahljahr, tagesordnung: j.tagesordnung,
+    const alt = JSON.stringify({ datum: j.datum, uhrzeit: j.uhrzeit, ort: j.ort, vorprogramm: j.vorprogramm, ausweich: j.ausweich, wahljahr: j.wahljahr, tagesordnung: j.tagesordnung,
       gaeste: j.gaeste, protokoll: j.protokoll, anwesend: d.mitglieder.map(m => m.nr).filter(n => anwesend.has(n)).concat(frueher) });
     const werte = () => {
       const s = stand();
       const anw = d.mitglieder.filter(m => s.anwesend.indexOf(m.nr) !== -1);
-      return {
+      const tag = s.datum ? ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(s.datum + 'T12:00:00').getDay()] : '________';
+      const w = {
+        'Wochentag': tag, 'Vorprogramm': s.vorprogramm, 'Ausweichtermin': s.ausweich, 'Vorjahr': String(j.jahr - 1),
         'Datum der Versammlung': deDatum(s.datum) || '__.__.____', 'Uhrzeit': s.uhrzeit || '__:__', 'Ort der Versammlung': s.ort || '________________',
         'Antragsfrist': deDatum(isoPlus(s.datum, -7)) || '__.__.____', 'Tagesordnung': s.tagesordnung.trim(),
         'Tagesordnung mit Platz': tagesordnungMitPlatz(s.tagesordnung), 'Anwesend': String(s.anwesend.length), 'Mitgliederzahl': String(M),
@@ -1260,6 +1337,8 @@
         'Beschlussfähigkeit': s.anwesend.length >= quorum ? 'beschlussfähig' : 'NICHT beschlussfähig', 'Gäste': s.gaeste || 'keine',
         'Einladung verschickt': j.einladung || '__.__.____', 'Vereinsname': d.vereinsname, 'Jahr': String(j.jahr)
       };
+      w['Protokoll-Abschnitte'] = protokollAbschnitte(s.tagesordnung, w);
+      return w;
     };
     const aktualisieren = () => {
       const s = stand();
@@ -1321,15 +1400,16 @@
       const w = werte();
       await zeigeVorlagen(null, { jhv: j, vorlage: 'Einladung Jahreshauptversammlung', extra: {
         'Datum der Versammlung': w['Datum der Versammlung'], 'Uhrzeit': w['Uhrzeit'], 'Ort der Versammlung': w['Ort der Versammlung'],
-        'Antragsfrist': w['Antragsfrist'], 'Tagesordnung': w['Tagesordnung'] } });
+        'Antragsfrist': w['Antragsfrist'], 'Tagesordnung': w['Tagesordnung'], 'Wochentag': w['Wochentag'],
+        'Vorprogramm': w['Vorprogramm'], 'Ausweichtermin': w['Ausweichtermin'] } });
     }));
 
     /* Tagesordnung als Aushang */
     $('jToDruck').addEventListener('click', () => versuche(async () => {
-      const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\nOrt: {Ort der Versammlung}\n\n{Tagesordnung}' };
+      const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}' };
       const w = werte();
       await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="betreff">' + esc(fuelle(v.betreff, w)) + '</div><div class="text">' + esc(fuelle(v.text, w)) + '</div></div>');
+        '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>');
     }));
 
     /* Anwesenheitsliste */
@@ -1380,7 +1460,7 @@
       const v = vorlage('protokoll');
       const titel = fuelle(v ? v.betreff : 'Protokoll der Jahreshauptversammlung am {Datum der Versammlung}', werte());
       await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="betreff">' + esc(titel) + '</div><div class="text">' + esc(feld('protokoll').value) + '</div></div>');
+        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>');
     }));
 
     /* Vorlagen bearbeiten */
