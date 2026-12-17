@@ -775,11 +775,12 @@
       '<div class="speicherhinweis" id="speicherHinweis"></div></div>';
 
     /* Nachweis hochladen (selten gebraucht, daher eingeklappt) */
-    html += '<details class="klapp"><summary>Nachweis hochladen <span class="neben">– zum Öffnen klicken</span></summary><div class="klapp-in"><div class="raster">' +
-      '<div><label>Art</label><select id="nwArt">' + Object.keys(ARTEN).map(a => '<option value="' + esc(a) + '">' + esc(ARTEN[a]) + '</option>').join('') + '</select></div>' +
+    html += '<details class="klapp"><summary>Nachweis oder Schreiben hochladen <span class="neben">– zum Öffnen klicken</span></summary><div class="klapp-in"><div class="raster">' +
+      '<div><label>Art</label><select id="nwArt">' + Object.keys(ARTEN).map(a => '<option value="' + esc(a) + '">' + esc(ARTEN[a]) + '</option>').join('') +
+      '<option value="Schreiben">Eingehendes Schreiben (Kündigung, Mahnung …) – 3 Jahre aufbewahrt</option></select></div>' +
       '<div><label>Datei (PDF oder Foto)</label><input id="nwDatei" type="file" accept="image/*,.pdf"></div>' +
       '<div><label>Gültig bis</label><input id="nwBis" type="date"></div>' +
-      '<div><label>Nummer (eID / Mitgliedsnr., optional)</label><input id="nwNr"></div></div>' +
+      '<div><label id="nwNrLabel">Nummer (eID / Mitgliedsnr., optional)</label><input id="nwNr"></div></div>' +
       '<div style="margin-top:10px"><button class="b" id="nwHochladen">Hochladen</button></div></div></details>';
 
     /* Dateien (eingeklappt) */
@@ -879,6 +880,11 @@
       linkAnzeigen(await rufe('adminLink', token, nr, 'nachreichen', arten, $('linkSenden').checked));
     }));
 
+    $('nwArt').addEventListener('change', () => {
+      const sch = $('nwArt').value === 'Schreiben';
+      $('nwNrLabel').textContent = sch ? 'Bezeichnung (z. B. Kündigung)' : 'Nummer (eID / Mitgliedsnr., optional)';
+      $('nwBis').closest('div').classList.toggle('hidden', sch);
+    });
     $('nwHochladen').addEventListener('click', () => versuche(async () => {
       if (!verlassenOk()) return;
       const f = $('nwDatei').files[0];
@@ -927,6 +933,7 @@
     const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.status !== 'Ausgetreten').map(m => m.nr) : []));
     const extraWerte = Object.assign({}, opts.extra || {});
     let letztesFeld = null;
+    const freie = [];
 
     const bekannt = () => new Set(v.platzhalter.map(p => p.name.toLowerCase()).concat(v.felder.map(f => f.toLowerCase())));
     const optionen = () => '<option value="">– leere Vorlage –</option>' +
@@ -942,6 +949,21 @@
       '<button class="b grau" data-auswahl="Ausgetreten">Ausgetretene</button>' +
       '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
       '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
+      '<details class="box" id="fBox"><summary><strong>Weitere Empfänger (keine Mitglieder)</strong> <span class="neben">z. B. Gemeinde, Grundstückseigentümer, Gäste – wird nicht gespeichert</span></summary>' +
+      '<div class="zeile" style="margin-top:10px"><select id="abWahl" style="flex:1;min-width:220px"><option value="">– Adressbuch: Kontakt wählen –</option></select>' +
+      '<button class="b grau" id="abDazu">Als Empfänger hinzufügen</button>' +
+      '<button class="b grau" id="abLaden">Zum Bearbeiten laden</button>' +
+      '<button class="b grau" id="abLoeschen">Aus Adressbuch löschen</button></div>' +
+      '<div class="raster" style="margin-top:10px">' +
+      '<div><label>Anrede (leer = „Hallo Vorname“ bzw. „Sehr geehrte Damen und Herren“)</label><input id="fAnrede" list="fAnredeListe" placeholder="Sehr geehrter Herr Huber"><datalist id="fAnredeListe"></datalist></div>' +
+      '<div><label>Firma / Behörde (optional)</label><input id="fZusatz"></div>' +
+      '<div><label>Vorname</label><input id="fVorname"></div><div><label>Nachname</label><input id="fNachname"></div>' +
+      '<div><label>Straße und Hausnummer</label><input id="fStrasse"></div>' +
+      '<div><label>PLZ</label><input id="fPlz" inputmode="numeric"></div><div><label>Ort</label><input id="fOrt"></div>' +
+      '<div><label>E-Mail (nur für E-Mail nötig)</label><input id="fEmail" type="email"></div></div>' +
+      '<div class="zeile" style="margin-top:10px"><button class="b grau" id="fDazu">Empfänger hinzufügen</button>' +
+      '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="fMerken"> Auch im Adressbuch speichern</label></div>' +
+      '<div id="fListe"></div></details>' +
       '<h2>2. Vorlage und Text</h2>' +
       '<div class="zeile"><select id="vWahl" style="min-width:260px">' + optionen() + '</select>' +
       '<button class="b grau" id="vSpeichern">Als Vorlage speichern</button>' +
@@ -951,16 +973,19 @@
       '<label for="vText">Text</label><textarea id="vText"></textarea>' +
       '<div class="neben" style="margin:8px 0 4px">Platzhalter anklicken, um ihn an der Cursorstelle einzufügen. Eigene Platzhalter wie {Einzugsdatum} werden unten abgefragt.</div>' +
       '<div>' + v.platzhalter.map(p => '<button type="button" class="chip ph" title="' + esc(p.erklaerung) + '" data-ph="' + esc(p.name) + '">{' + esc(p.name) + '}</button>').join('') + '</div>' +
+      '<div id="vAnredeBox" class="box hidden"><label for="vAnrede">Anrede für alle (leer = automatisch: Mitglieder „Hallo Vorname“, weitere Empfänger „Guten Tag Vorname Nachname“ bzw. „Sehr geehrte Damen und Herren“)</label>' +
+      '<input id="vAnrede" list="vAnredeListe" style="width:100%" placeholder="z. B. Liebe Mitglieder"><datalist id="vAnredeListe">' +
+      '<option value="Liebe Mitglieder"><option value="Liebe Modellflieger"><option value="Sehr geehrte Damen und Herren"></datalist></div>' +
       '<div id="vExtra"></div>' +
       '<h2>3. Erstellen</h2>' +
       '<div class="zeile"><button class="b grau" id="vVorschau">Vorschau</button>' +
-      '<button class="b" id="vDrucken">Brief drucken / als PDF</button>' +
+      '<button class="b" id="vDrucken">Brief drucken / Vorschau</button>' +
       '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="vOhne"> Ohne Anschrift drucken (1 Blatt für Aushang/Tischvorlage)</label>' +
       '<button class="b gruen" id="vMail">E-Mail senden</button></div>' +
       '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). ' +
-      'statt Drucker geht auch „Als PDF speichern“. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
+      'statt Drucker geht auch „Als PDF speichern“. Nach dem Drucken mit „Fertig: in Drive ablegen“ als PDF ablegen (Mitgliedsordner bzw. Ordner „Briefe“) und nach 2 Jahren gelöscht, Kündigung/Ausschluss/Mahnung nach 3 Jahren. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
       'E-Mail: geht an das Mitglied, bei Minderjährigen auch an die Eltern. Heute noch möglich: ' + esc(v.mailRest) + ' E-Mails.</div>' +
-      '<div id="vErg" style="margin-top:12px"></div>';
+      '<div id="vAblage" style="margin-top:12px"></div><div id="vErg" style="margin-top:12px"></div>';
     $('inhalt').innerHTML = html;
 
     /* Empfänger */
@@ -979,8 +1004,39 @@
       zaehle();
     };
     const zaehle = () => {
-      const ohne = alle.filter(m => gewaehlt.has(m.nr) && !m.email).length;
-      $('eAnzahl').textContent = gewaehlt.size + ' ausgewählt' + (ohne ? ', davon ' + ohne + ' ohne E-Mail-Adresse' : '') + '.';
+      const ohne = alle.filter(m => gewaehlt.has(m.nr) && !m.email).length + freie.filter(f => !f.email).length;
+      $('eAnzahl').textContent = (gewaehlt.size + freie.length) + ' ausgewählt' +
+        (freie.length ? ' (davon ' + freie.length + ' weitere)' : '') +
+        (ohne ? ', ' + ohne + ' ohne E-Mail-Adresse' : '') + '.';
+    };
+    const fNamen = f => [f.zusatz, [f.vorname, f.nachname].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    // Vorschläge für die Anrede aus dem Namen.
+    const anredeVorschlaege = f => {
+      const n = (f.nachname || '').trim(), v = (f.vorname || '').trim();
+      return (n ? ['Sehr geehrte Frau ' + n, 'Sehr geehrter Herr ' + n] : [])
+        .concat(v ? ['Hallo ' + v, 'Liebe ' + v, 'Lieber ' + v] : [])
+        .concat(['Sehr geehrte Damen und Herren']);
+    };
+    const anredeListe = f => anredeVorschlaege(f).map(a => '<option value="' + esc(a) + '">').join('');
+    const fAnredeListe = () => {
+      $('fAnredeListe').innerHTML = anredeListe({ vorname: $('fVorname').value, nachname: $('fNachname').value });
+    };
+    ['fVorname', 'fNachname'].forEach(id => $(id).addEventListener('input', fAnredeListe));
+    const renderFrei = () => {
+      $('fListe').innerHTML = freie.length ? '<div class="neben" style="margin-top:10px">Ausgewählte weitere Empfänger – Anrede hier jederzeit änderbar (leer = automatisch):</div>' +
+        freie.map((f, i) =>
+        '<div class="zeile" style="margin:6px 0 0"><span style="flex:1;min-width:200px"><b>' + esc(fNamen(f)) + '</b> <span class="neben">' +
+        esc([f.strasse, [f.plz, f.ort].filter(Boolean).join(' '), f.email].filter(Boolean).join(' · ')) + '</span></span>' +
+        '<input data-anrede="' + i + '" list="fAnr' + i + '" value="' + esc(f.anrede || '') + '" placeholder="Anrede" style="flex:1;min-width:200px">' +
+        '<datalist id="fAnr' + i + '">' + anredeListe(f) + '</datalist>' +
+        '<button class="b grau" data-weg="' + i + '">Entfernen</button></div>').join('') : '';
+      document.querySelectorAll('[data-weg]').forEach(b => b.addEventListener('click', () => {
+        freie.splice(Number(b.dataset.weg), 1); renderFrei();
+      }));
+      document.querySelectorAll('[data-anrede]').forEach(el => el.addEventListener('input', () => {
+        freie[Number(el.dataset.anrede)].anrede = el.value.trim();
+      }));
+      zaehle();
     };
     $('eSuche').addEventListener('input', renderEmpf);
     document.querySelectorAll('[data-auswahl]').forEach(b => b.addEventListener('click', () => {
@@ -992,6 +1048,61 @@
       renderEmpf();
     }));
     renderEmpf();
+    /* Adressbuch (weitere Empfänger) – wird beim ersten Aufklappen geladen. */
+    let adressbuch = null;
+    const abFelder = ['anrede', 'zusatz', 'vorname', 'nachname', 'strasse', 'plz', 'ort', 'email'];
+    const abIds = { anrede: 'fAnrede', zusatz: 'fZusatz', vorname: 'fVorname', nachname: 'fNachname', strasse: 'fStrasse', plz: 'fPlz', ort: 'fOrt', email: 'fEmail' };
+    const abLaden = async (waehle) => {
+      adressbuch = await rufe('adminAdressbuch', token);
+      $('abWahl').innerHTML = '<option value="">– Adressbuch: Kontakt wählen (' + adressbuch.length + ') –</option>' +
+        adressbuch.map((e, i) => '<option value="' + i + '">' + esc(e.name) + '</option>').join('');
+      const i = adressbuch.findIndex(e => e.name === waehle);
+      if (i >= 0) $('abWahl').value = String(i);
+    };
+    $('fBox').addEventListener('toggle', () => { if ($('fBox').open && !adressbuch) versuche(() => abLaden()); });
+    const abGewaehlt = () => {
+      const e = adressbuch && adressbuch[$('abWahl').value];
+      if (!e) throw new Error('Bitte zuerst einen Kontakt aus dem Adressbuch wählen.');
+      return e;
+    };
+    $('abDazu').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      const f = {}; abFelder.forEach(k => { f[k] = e[k] || ''; });
+      freie.push(f); renderFrei(); meldung(e.name + ' als Empfänger hinzugefügt.', 'ok');
+    }));
+    $('abLaden').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      abFelder.forEach(k => { $(abIds[k]).value = e[k] || ''; });
+      $('fMerken').checked = true;
+    }));
+    $('abLoeschen').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      if (!confirm('„' + e.name + '“ aus dem Adressbuch löschen?')) return;
+      await rufe('adminAdressbuchLoeschen', token, e.name);
+      await abLaden(); meldung('Kontakt gelöscht.', 'ok');
+    }));
+
+    $('fDazu').addEventListener('click', () => versuche(async () => {
+      const f = {
+        anrede: $('fAnrede').value.trim(), zusatz: $('fZusatz').value.trim(), vorname: $('fVorname').value.trim(),
+        nachname: $('fNachname').value.trim(), strasse: $('fStrasse').value.trim(), plz: $('fPlz').value.trim(),
+        ort: $('fOrt').value.trim(), email: $('fEmail').value.trim()
+      };
+      if (!f.vorname && !f.nachname && !f.zusatz) { meldung('Bitte mindestens einen Namen oder eine Firma eintragen.', 'fehler'); return; }
+      if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) { meldung('Die E-Mail-Adresse sieht nicht richtig aus.', 'fehler'); return; }
+      let hinweis = '';
+      if ($('fMerken').checked) {
+        const g = await rufe('adminAdressbuchSpeichern', token, f);
+        await abLaden(g.name);
+        hinweis = g.neu ? ' Im Adressbuch gespeichert.' : ' Adressbuch-Eintrag aktualisiert.';
+      }
+      freie.push(f);
+      ['fAnrede', 'fZusatz', 'fVorname', 'fNachname', 'fStrasse', 'fPlz', 'fOrt', 'fEmail'].forEach(id => { $(id).value = ''; });
+      $('fMerken').checked = false;
+      fAnredeListe();
+      meldung(hinweis ? 'Empfänger hinzugefügt.' + hinweis : '', hinweis ? 'ok' : '');
+      renderFrei();
+    }));
 
     /* Vorlage wählen */
     const ladeVorlage = () => {
@@ -1023,6 +1134,7 @@
 
     /* Eigene Platzhalter → Eingabefelder (ein Wert für alle Empfänger) */
     function zusatzfelder() {
+      $('vAnredeBox').classList.toggle('hidden', !/\{\s*anrede\s*\}/i.test($('vBetreff').value + $('vText').value));
       document.querySelectorAll('[data-extra]').forEach(el => { extraWerte[el.dataset.extra] = el.value; });
       const k = bekannt();
       const namen = [];
@@ -1040,17 +1152,19 @@
     }
     let zTimer = null;
     ['vBetreff', 'vText'].forEach(id => $(id).addEventListener('input', () => {
+      $('vAblage').innerHTML = '';  // geänderter Text: alte Druckfassung nicht mehr ablegen
       clearTimeout(zTimer); zTimer = setTimeout(zusatzfelder, 400);
     }));
     const extra = () => {
       const o = {};
+      if ($('vAnrede').value.trim()) o.Anrede = $('vAnrede').value.trim();
       document.querySelectorAll('[data-extra]').forEach(el => { o[el.dataset.extra] = el.value; });
       return o;
     };
     const auswahl = () => {
       // Reihenfolge wie in der Liste, nur vorhandene Nummern.
       const nrs = alle.filter(m => gewaehlt.has(m.nr)).map(m => m.nr);
-      if (!nrs.length) throw new Error('Bitte oben mindestens einen Empfänger auswählen.');
+      if (!nrs.length && !freie.length) throw new Error('Bitte oben mindestens einen Empfänger auswählen oder unter „Weitere Empfänger“ eintragen.');
       if (!$('vText').value.trim()) throw new Error('Der Text ist leer.');
       return nrs;
     };
@@ -1063,9 +1177,10 @@
     /* Vorschau */
     $('vVorschau').addEventListener('click', () => versuche(async () => {
       const nrs = auswahl();
-      const r = await rufe('adminSerienbrief', token, nrs.slice(0, 1), $('vBetreff').value, $('vText').value, extra());
+      const gesamt = nrs.length + freie.length;
+      const r = await rufe('adminSerienbrief', token, nrs.slice(0, 1), $('vBetreff').value, $('vText').value, extra(), false, nrs.length ? [] : freie.slice(0, 1));
       const b = r.briefe[0];
-      $('vErg').innerHTML = '<div class="neben">Vorschau für ' + esc(b.name) + (nrs.length > 1 ? ' (1 von ' + nrs.length + ')' : '') + ':</div>' +
+      $('vErg').innerHTML = '<div class="neben">Vorschau für ' + esc(b.name) + (gesamt > 1 ? ' (1 von ' + gesamt + ')' : '') + ':</div>' +
         (b.fehlend.length ? '<div class="box" style="background:var(--gelb)">Ohne Wert: ' + esc(b.fehlend.join(', ')) + '</div>' : '') +
         '<div class="vorschau"><b>' + esc(b.betreff) + '</b>\n\n' + esc(b.text) + '</div>';
     }));
@@ -1075,8 +1190,8 @@
       const ohne = $('vOhne').checked;
       if (!$('vText').value.trim()) throw new Error('Der Text ist leer.');
       const nrs = ohne ? [] : auswahl();
-      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra(), ohne);
-      const ohneAdresse = ohne ? [] : r.briefe.filter(b => b.anschrift.length < 3).map(b => b.name);
+      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra(), ohne, ohne ? [] : freie);
+      const ohneAdresse = ohne ? [] : r.briefe.filter(b => b.anschrift.filter(z => !/^z\. Hd\./.test(z)).length < 3).map(b => b.name);
       const warnung = [fehlendText(r.briefe), ohneAdresse.length ? 'Ohne vollständige Anschrift: ' + ohneAdresse.join(', ') : '']
         .filter(Boolean).join('\n\n');
       if (warnung && !confirm(warnung + '\n\nTrotzdem drucken?')) return;
@@ -1096,7 +1211,27 @@
       const bild = $('druck').querySelector('img');
       if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
       setTimeout(() => window.print(), 100);
-      meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet.', 'ok');
+      // Ablage in Drive erst auf Knopfdruck, wenn die Fassung endgültig ist
+      // (das Druckfenster des Browsers dient als PDF-Vorschau).
+      const ablegen = async () => {
+        let ok = 0; const fe = [];
+        for (let i = 0; i < r.briefe.length; i += 20) {
+          try {
+            const x = await rufe('adminBriefeAblegen', token, r.briefe.slice(i, i + 20).map(b => ({
+              nr: b.nr, name: b.name, anschrift: ohne ? [] : b.anschrift, betreff: b.betreff, text: b.text
+            })), r.absender, (r.ort ? r.ort + ', ' : '') + r.heute,
+              ($('vWahl').selectedOptions[0] || {}).textContent || '', jhvModus ? opts.jhv.jahr : '');
+            ok += x.abgelegt; fe.push(...x.fehler);
+          } catch (e) { fe.push(fehlerText(e)); }
+        }
+        $('vAblage').innerHTML = '';
+        meldung(ok + ' Brief(e) als PDF in Drive abgelegt' + (fe.length ? '. Nicht abgelegt: ' + fe.join('; ') : '.'), fe.length ? 'fehler' : 'ok');
+      };
+      $('vAblage').innerHTML = '<div class="box" style="background:#f3f8ff">Ist das die endgültige Fassung? ' +
+        '<button class="b gruen" id="vAblegen">Fertig: ' + r.briefe.length + ' Brief(e) in Drive ablegen</button> ' +
+        '<span class="neben">Sonst einfach Text ändern und erneut auf „Brief drucken / Vorschau“ klicken – abgelegt wird nur, was du hier bestätigst.</span></div>';
+      $('vAblegen').addEventListener('click', () => versuche(ablegen));
+      meldung(r.briefe.length + ' Brief(e) in der Druckvorschau. Noch nicht in Drive abgelegt.', 'ok');
       if (jhvModus && /^einladung/i.test($('vWahl').selectedOptions[0].textContent)) jhvEinladungVermerken(opts.jhv, ohne ? 'Einladung gedruckt (Aushang)' : r.briefe.length + ' Brief(e) gedruckt');
     }));
 
@@ -1104,7 +1239,7 @@
     $('vMail').addEventListener('click', () => versuche(async () => {
       const nrs = auswahl();
       if (!$('vBetreff').value.trim()) throw new Error('Bitte einen Betreff angeben.');
-      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra());
+      const r = await rufe('adminSerienbrief', token, nrs, $('vBetreff').value, $('vText').value, extra(), false, freie);
       const mit = r.briefe.filter(b => b.email);
       if (!mit.length) throw new Error('Keiner der Empfänger hat eine E-Mail-Adresse.');
       const ohne = r.briefe.length - mit.length;
@@ -1114,7 +1249,7 @@
         (fehlendText(r.briefe) ? '\n\n' + fehlendText(r.briefe) : '');
       if (!confirm(frage)) return;
       const vorlage = v.vorlagen[$('vWahl').value];
-      const e = await rufe('adminSerienmail', token, nrs, $('vBetreff').value, $('vText').value, extra(), vorlage ? vorlage.name : '');
+      const e = await rufe('adminSerienmail', token, nrs, $('vBetreff').value, $('vText').value, extra(), vorlage ? vorlage.name : '', freie);
       meldung(e.gesendet + ' E-Mail(s) verschickt.' +
         (e.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + e.ohneMail.join(', ') + '.' : '') +
         (e.fehler.length ? ' Fehler: ' + e.fehler.join('; ') : ''), e.fehler.length ? 'fehler' : 'ok');
@@ -1233,6 +1368,26 @@
     if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
     setTimeout(() => window.print(), 100);
   }
+  /* Nach dem Drucken: Knopf, um genau diese Fassung als PDF in den JHV-Ordner zu legen
+     (ersetzt eine frühere Fassung derselben Art). */
+  function jhvAblageAnbieten(jahr, art, html) {
+    const box = $('jAblage');
+    if (!box) return;
+    box.innerHTML = '<div class="box" style="background:#f3f8ff;margin-bottom:12px">' + esc(art) + ' ' + esc(jahr) + ' gedruckt. Ist das die endgültige Fassung? ' +
+      '<button class="b gruen" id="jAblegen">Fertig: in Drive ablegen (JHV/' + esc(jahr) + ')</button> ' +
+      '<button class="b grau" id="jAblageNein">Nein</button></div>';
+    $('jAblageNein').addEventListener('click', () => { box.innerHTML = ''; });
+    $('jAblegen').addEventListener('click', () => versuche(async () => {
+      const css = Array.from(document.querySelectorAll('style')).map(x => x.textContent).join('\n');
+      const x = await rufe('adminJhvPdfAblegen', token, jahr, art, html, css);
+      box.innerHTML = '';
+      if (x && x.dateien) {
+        const liste = $('jDokListe');
+        if (liste) liste.innerHTML = x.dateien.map(f => '<div><a href="' + esc(sicherUrl(f.url)) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a> <span class="neben">' + esc(f.am) + '</span></div>').join('');
+      }
+      meldung(art + ' als PDF im JHV-Ordner abgelegt' + (x.ersetzt ? ' (frühere Fassung ersetzt).' : '.'), 'ok');
+    }));
+  }
   function logoHtml() {
     const logo = document.querySelector('header img');
     return logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
@@ -1256,7 +1411,7 @@
     let html = '<div class="zeile jahre">' + jahre.map(x =>
       '<button class="jahr' + (x.jahr === j.jahr ? ' aktiv' : '') + '" data-jahr="' + x.jahr + '">JHV ' + x.jahr +
       (x.datum ? '<span>' + esc(x.datum) + '</span>' : '<span>noch nicht gespeichert</span>') + '</button>').join('') +
-      '<button class="b grau" id="jNeu">+ Neues Jahr</button></div>';
+      '<button class="b grau" id="jNeu">+ Neues Jahr</button></div><div id="jAblage"></div>';
 
     const fristen = '<div id="jFristen" style="grid-column:1/-1"></div>';
     const termin = '<div class="k s1"><h3>Termin &amp; Fristen</h3><div class="in">' +
@@ -1408,8 +1563,10 @@
     $('jToDruck').addEventListener('click', () => versuche(async () => {
       const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}\n\nÜber Eure zahlreiche Anwesenheit würden wir uns sehr freuen.\n\nEure Vorstandschaft' };
       const w = werte();
-      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>');
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>';
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Tagesordnung', h);
     }));
 
     /* Anwesenheitsliste */
@@ -1423,12 +1580,14 @@
       const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td><td>' + esc(m.nr) + '</td>' +
         '<td>' + (m.volljaehrig ? 'ja' : 'nein (u. 18)') + '</td><td></td></tr>').join('');
       const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td></td><td>Gast</td><td>nein</td><td></td></tr>').join('');
-      await drucken('<div class="anwliste">' + logoHtml() +
+      const h = ('<div class="anwliste">' + logoHtml() +
         '<h1>Anwesenheitsliste</h1><div class="unterkopf">Jahreshauptversammlung ' + esc(d.vereinsname) + '<br>' +
         esc(w['Datum der Versammlung']) + ', ' + esc(w['Uhrzeit']) + ' Uhr · ' + esc(w['Ort der Versammlung']) + '</div>' +
         '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17)</div>' +
         '<table><thead><tr><th>#</th><th>Name</th><th>Mitglied-Nr.</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
         zeilen + gaeste + '</tbody></table></div>');
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Anwesenheitsliste', h);
     }));
 
     /* Dokumente */
@@ -1459,8 +1618,10 @@
     $('jProtDruck').addEventListener('click', () => versuche(async () => {
       const v = vorlage('protokoll');
       const titel = fuelle(v ? v.betreff : 'Protokoll der Jahreshauptversammlung am {Datum der Versammlung}', werte());
-      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>');
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>';
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Protokoll', h);
     }));
 
     /* Vorlagen bearbeiten */
