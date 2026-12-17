@@ -1118,6 +1118,7 @@
       '<div class="zeile"><input id="eSuche" placeholder="Suchen: Name, Ort …" style="flex:1;min-width:180px">' +
       '<button class="b grau" data-auswahl="aktuell">Alle aktuellen</button>' +
       '<button class="b grau" data-auswahl="Probezeit">Nur Probezeit</button>' +
+      '<button class="b grau" data-auswahl="dmfv" title="Aktuelle Mitglieder, die über den Verein beim DMFV sind">Nur DMFV über den Verein</button>' +
       '<button class="b grau" data-auswahl="Ausgetreten">Ausgetretene</button>' +
       '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
       '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
@@ -1216,6 +1217,8 @@
       gewaehlt.clear();
       alle.forEach(m => {
         if ((a === 'aktuell' && m.imVerein) || m.status === a) gewaehlt.add(m.nr);
+        /* DMFV über den Verein: nur aktuelle Mitglieder (keine Ausgetretenen/Verstorbenen) */
+        else if (a === 'dmfv' && m.imVerein && m.vorschau && m.vorschau.dachverband === 'DMFV' && m.vorschau.ueberVerein === 'Ja') gewaehlt.add(m.nr);
       });
       renderEmpf();
     }));
