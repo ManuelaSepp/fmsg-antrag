@@ -122,7 +122,25 @@
     .pk { font-size: 13px; font-weight: 700; color: #1f4e7a; }
     a.pk { cursor: pointer; text-decoration: none; }
     a.pk:hover { text-decoration: underline; }
+    /* JHV */
+    .jahre { gap: 8px; }
+    button.jahr { border: 1px solid #c9def3; background: #f5f9fe; color: #1f4e7a; border-radius: 10px; padding: 7px 14px; font-weight: 700; cursor: pointer; text-align: left; }
+    button.jahr span { display: block; font-weight: 400; font-size: 12px; color: var(--grau); }
+    button.jahr.aktiv { background: #dce9f7; border-color: #9fc2e6; }
+    .k .in > label input[type=checkbox] { width: auto; }
     #druck { display: none; }
+    /* Anwesenheitsliste (Druck) */
+    .anwliste { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; color: #000; }
+    .anwliste .logo { position: absolute; right: 0; top: 0; width: 30mm; max-height: 24mm; object-fit: contain; }
+    .anwliste h1 { font-size: 16pt; margin: 0 0 2mm; }
+    .anwliste .unterkopf { margin-bottom: 2mm; }
+    .anwliste table { width: 100%; border-collapse: collapse; margin-top: 6mm; }
+    .anwliste th, .anwliste td { border: 1px solid #555; padding: 2.2mm 2mm; text-align: left; }
+    .anwliste th { background: #eee; font-size: 9.5pt; }
+    .anwliste td:first-child { width: 8mm; text-align: right; }
+    .anwliste td:nth-child(3) { width: 30mm; } .anwliste td:nth-child(4) { width: 28mm; } .anwliste td:last-child { width: 60mm; }
+    .anwliste tr { page-break-inside: avoid; }
+    .anwliste thead { display: table-header-group; }
     /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
     @page { size: A4; margin: 15mm 20mm 20mm 20mm; }
     @media print {
@@ -166,6 +184,7 @@
     <button data-tab="mitglieder">Mitglieder</button>
     <button data-tab="listen">Listen</button>
     <button data-tab="vorlagen">Briefe &amp; Mails</button>
+    <button data-tab="jhv">JHV</button>
     <button data-tab="protokoll">Änderungslog</button>
   </nav>
   <main>
@@ -384,6 +403,7 @@
     if (t === 'listen') return zeigeListen();
     if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
     if (t === 'protokoll') return versuche(() => zeigeProtokoll());
+    if (t === 'jhv') return versuche(() => zeigeJhv());
   }
 
   /* ---------- Offen ---------- */
@@ -809,17 +829,26 @@
   }
 
   /* ---------- Briefe & Mails aus Vorlagen ---------- */
-  async function zeigeVorlagen(vorauswahl) {
-    let [v, alle] = await Promise.all([rufe('adminVorlagen', token), rufe('adminMitglieder', token)]);
-    const gewaehlt = new Set(vorauswahl || []);
-    const extraWerte = {};
+  /* JHV-Vorlagen (Name enthält „Jahreshauptversammlung“) gibt es nur im Reiter JHV.
+     opts.jhv: Aufruf aus dem Reiter JHV (Vorlage, Werte und Empfänger vorbelegt). */
+  async function zeigeVorlagen(vorauswahl, opts) {
+    opts = opts || {};
+    const jhvModus = !!opts.jhv;
+    const passend = x => jhvModus ? /jahreshauptversammlung/i.test(x.name) && !/^protokoll/i.test(x.name) : !/jahreshauptversammlung/i.test(x.name);
+    const holeVorlagen = async () => { const x = await rufe('adminVorlagen', token); x.vorlagen = x.vorlagen.filter(passend); return x; };
+    let [v, alle] = await Promise.all([holeVorlagen(), rufe('adminMitglieder', token)]);
+    const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.status !== 'Ausgetreten').map(m => m.nr) : []));
+    const extraWerte = Object.assign({}, opts.extra || {});
     let letztesFeld = null;
 
     const bekannt = () => new Set(v.platzhalter.map(p => p.name.toLowerCase()).concat(v.felder.map(f => f.toLowerCase())));
     const optionen = () => '<option value="">– leere Vorlage –</option>' +
       v.vorlagen.map((x, i) => '<option value="' + i + '">' + esc(x.name) + '</option>').join('');
 
-    let html = '<h2>1. Empfänger</h2>' +
+    let html = (jhvModus ? '<button class="b grau zurueck" id="vZurueckJhv">← Zurück zur JHV ' + esc(opts.jhv.jahr) + '</button>' +
+      '<div class="box" style="margin:0 0 12px;background:#f3f8ff">Termin, Ort und Tagesordnung sind aus dem Reiter JHV schon eingetragen (unten bei „Angaben“). ' +
+      'Einladung spätestens 2 Wochen vorher verschicken (§ 15).</div>' : '') +
+      '<h2>1. Empfänger</h2>' +
       '<div class="zeile"><input id="eSuche" placeholder="Suchen: Name, Ort …" style="flex:1;min-width:180px">' +
       '<button class="b grau" data-auswahl="aktuell">Alle aktuellen</button>' +
       '<button class="b grau" data-auswahl="Probezeit">Nur Probezeit</button>' +
@@ -883,10 +912,15 @@
       $('vBetreff').value = x ? x.betreff : '';
       $('vText').value = x ? x.text : '';
       $('vHinweis').textContent = x && x.hinweis ? 'Hinweis: ' + x.hinweis : '';
-      $('vOhne').checked = !!(x && /tagesordnung/i.test(x.name));
+      $('vOhne').checked = !!(x && /^tagesordnung/i.test(x.name));
       zusatzfelder();
     };
     $('vWahl').addEventListener('change', ladeVorlage);
+    if (jhvModus) {
+      const i = v.vorlagen.findIndex(x => x.name.toLowerCase() === String(opts.vorlage || '').toLowerCase());
+      if (i >= 0) { $('vWahl').value = String(i); ladeVorlage(); }
+      $('vZurueckJhv').addEventListener('click', () => versuche(() => zeigeJhv(opts.jhv.jahr)));
+    }
 
     /* Platzhalter einfügen */
     ['vBetreff', 'vText'].forEach(id => $(id).addEventListener('focus', () => { letztesFeld = $(id); }));
@@ -912,7 +946,7 @@
       });
       $('vExtra').innerHTML = namen.length ? '<div class="box"><strong>Angaben für diesen Brief / diese Mail</strong>' +
         '<div class="raster" style="margin-top:8px">' + namen.map(n =>
-          '<div><label>' + esc(n) + '</label>' + (/mitteilung|text/i.test(n)
+          '<div><label>' + esc(n) + '</label>' + (/mitteilung|text|tagesordnung/i.test(n)
             ? '<textarea data-extra="' + esc(n) + '"></textarea>' : '<input data-extra="' + esc(n) + '">') + '</div>').join('') +
         '</div></div>' : '';
       document.querySelectorAll('[data-extra]').forEach(el => { el.value = extraWerte[el.dataset.extra] || ''; });
@@ -974,6 +1008,7 @@
       if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
       setTimeout(() => window.print(), 100);
       meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet.', 'ok');
+      if (jhvModus && !ohne && /^einladung/i.test($('vWahl').selectedOptions[0].textContent)) jhvEinladungVermerken(opts.jhv, r.briefe.length + ' Brief(e) gedruckt');
     }));
 
     /* E-Mail senden */
@@ -994,11 +1029,12 @@
       meldung(e.gesendet + ' E-Mail(s) verschickt.' +
         (e.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + e.ohneMail.join(', ') + '.' : '') +
         (e.fehler.length ? ' Fehler: ' + e.fehler.join('; ') : ''), e.fehler.length ? 'fehler' : 'ok');
+      if (jhvModus && e.gesendet && vorlage && /^einladung/i.test(vorlage.name)) jhvEinladungVermerken(opts.jhv, e.gesendet + ' E-Mail(s)');
     }));
 
     /* Vorlage speichern / löschen */
     const neuLaden = async name => {
-      v = await rufe('adminVorlagen', token);
+      v = await holeVorlagen();
       $('vWahl').innerHTML = optionen();
       const i = v.vorlagen.findIndex(x => x.name.toLowerCase() === String(name || '').toLowerCase());
       $('vWahl').value = i >= 0 ? String(i) : '';
@@ -1020,6 +1056,278 @@
       ladeVorlage();
       meldung('Vorlage gelöscht.', 'ok');
     }));
+  }
+
+  /* ---------- JHV (Jahreshauptversammlung) ---------- */
+  // Satzung: Einladung schriftlich mit TO spätestens 2 Wochen vorher, Ergänzungsanträge
+  // bis 1 Woche vorher (§ 15), beschlussfähig ab 1/4 der Mitglieder (§ 17), Wahlen alle 2 Jahre (§ 10).
+  const isoPlus = (iso, tage) => {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + tage);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  const heuteIso = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  // {Platzhalter} im Browser füllen (Groß/klein egal); Unbekanntes bleibt stehen.
+  function fuelle(text, werte) {
+    const w = {};
+    Object.keys(werte).forEach(k => { w[k.toLowerCase()] = werte[k]; });
+    return String(text || '').replace(/\{([^{}\n]{1,60})\}/g, (g, n) => Object.prototype.hasOwnProperty.call(w, n.trim().toLowerCase()) ? w[n.trim().toLowerCase()] : g);
+  }
+  function tagesordnungMitPlatz(to) {
+    return String(to || '').split('\n').filter(z => z.trim()).map(z =>
+      z.trim() + '\n   Bericht / Beschluss: \n   Abstimmung: Ja ____  Nein ____  Enthaltung ____\n').join('\n');
+  }
+  async function drucken(html) {
+    $('druck').innerHTML = html;
+    const fertig = () => { $('druck').innerHTML = ''; window.removeEventListener('afterprint', fertig); };
+    window.addEventListener('afterprint', fertig);
+    const bild = $('druck').querySelector('img');
+    if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
+    setTimeout(() => window.print(), 100);
+  }
+  function logoHtml() {
+    const logo = document.querySelector('header img');
+    return logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
+  }
+  async function jhvEinladungVermerken(jhv, was) {
+    const neu = [jhv.einladung, was + ' am ' + deDatum(heuteIso())].filter(Boolean).join('; ');
+    try { const r = await rufe('adminJhvSpeichern', token, jhv.jahr, { einladung: neu }); jhv.einladung = r.jhv.einladung; } catch (e) { /* nur Vermerk */ }
+  }
+
+  async function zeigeJhv(jahr) {
+    const d = await rufe('adminJhv', token, jahr || 0);
+    const j = d.jhv;
+    const M = d.mitglieder.length;
+    const quorum = Math.ceil(M / 4);
+    const anwesend = new Set(j.anwesend);
+    const jahre = d.jahre.slice();
+    if (!jahre.some(x => x.jahr === j.jahr)) jahre.push({ jahr: j.jahr, datum: '' });
+    jahre.sort((a, b) => b.jahr - a.jahr);
+    const vorlage = name => d.vorlagen.find(x => x.name.toLowerCase().indexOf(name) === 0);
+
+    let html = '<div class="zeile jahre">' + jahre.map(x =>
+      '<button class="jahr' + (x.jahr === j.jahr ? ' aktiv' : '') + '" data-jahr="' + x.jahr + '">JHV ' + x.jahr +
+      (x.datum ? '<span>' + esc(x.datum) + '</span>' : '<span>noch nicht gespeichert</span>') + '</button>').join('') +
+      '<button class="b grau" id="jNeu">+ Neues Jahr</button></div>';
+
+    const fristen = '<div id="jFristen" style="grid-column:1/-1"></div>';
+    const termin = '<div class="k s1"><h3>Termin &amp; Fristen</h3><div class="in">' +
+      '<div style="grid-column:span 3"><label>Datum</label><input type="date" data-j="datum" value="' + esc(j.datum) + '"></div>' +
+      '<div style="grid-column:span 3"><label>Uhrzeit</label><input data-j="uhrzeit" placeholder="19:00" value="' + esc(j.uhrzeit) + '"></div>' +
+      '<div style="grid-column:span 6"><label>Ort</label><input data-j="ort" placeholder="z. B. Gasthof …, Straße, Aschheim" value="' + esc(j.ort) + '"></div>' +
+      '<label style="grid-column:span 6;display:flex;gap:6px;align-items:center;margin:2px 0;color:var(--text);font-size:14px;white-space:normal">' +
+      '<input type="checkbox" data-j="wahljahr"' + (j.wahljahr ? ' checked' : '') + ' style="width:auto"> Wahljahr (Neuwahlen alle 2 Jahre, § 10)</label>' +
+      fristen + '</div></div>';
+    const to = '<div class="k s2"><h3>Tagesordnung (TOPs)</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<textarea data-j="tagesordnung" style="min-height:220px">' + esc(j.tagesordnung) + '</textarea>' +
+      '<div class="neben" id="jToHinweis" style="margin-top:4px"></div></div></div></div>';
+    const einladung = '<div class="k s1"><h3>Einladung</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div class="neben" style="margin-bottom:8px">' + (j.einladung ? '✓ Verschickt: ' + esc(j.einladung) : 'Noch nicht verschickt.') + '</div>' +
+      '<div class="zeile" style="margin:0"><button class="b" id="jEinladung">Einladung per Mail / Brief …</button>' +
+      '<button class="b grau" id="jToDruck">Tagesordnung als Aushang drucken</button></div></div></div></div>';
+    const liste = '<div class="k s2"><h3>Anwesenheitsliste</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div class="zeile" style="margin-bottom:8px"><button class="b" id="jListeDruck">Liste zum Unterschreiben drucken</button></div>' +
+      '<div id="jQuorum" class="neben" style="margin-bottom:6px"></div>' +
+      '<details class="klapp" style="margin-top:4px"><summary>Anwesende abhaken <span class="neben">– nach der Versammlung</span></summary><div class="klapp-in">' +
+      '<div class="zeile" style="margin:6px 0"><button class="b grau" id="jAlleAus">Keine</button><input id="jSuche" placeholder="Suchen …" style="flex:1;min-width:120px"></div>' +
+      '<div class="empf" id="jAnw">' + d.mitglieder.map(m =>
+        '<label data-name="' + esc((m.nachname + ' ' + m.vorname + ' ' + m.nr).toLowerCase()) + '"><input type="checkbox" class="jAnw" value="' + esc(m.nr) + '"' + (anwesend.has(m.nr) ? ' checked' : '') + '>' +
+        '<span style="flex:1">' + esc(m.nachname) + ', ' + esc(m.vorname) + ' <span class="neben">' + esc(m.nr) + '</span></span>' +
+        (m.volljaehrig ? '' : '<span class="chip gelb">unter 18</span>') + '</label>').join('') + '</div>' +
+      '<label style="margin-top:8px">Gäste (Namen, optional)</label><input data-j="gaeste" style="width:100%" value="' + esc(j.gaeste) + '">' +
+      '</div></details></div></div></div>';
+    const dokumente = '<div class="k s3"><h3>Dokumente ' + j.jahr + '</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div class="neben" style="margin-bottom:6px">z. B. unterschriebenes Protokoll, Kassenbericht, Anträge (PDF oder Foto). Liegt in Drive unter JHV/' + j.jahr + '.</div>' +
+      '<div class="zeile" style="margin-bottom:6px"><input id="jDokName" placeholder="Bezeichnung, z. B. Protokoll unterschrieben" style="flex:1;min-width:160px">' +
+      '<input id="jDokDatei" type="file" accept="image/*,.pdf" style="max-width:100%"><button class="b" id="jDokHoch">Hochladen</button></div>' +
+      '<div id="jDokListe" class="neben">Wird geladen …</div></div></div></div>';
+    const protokoll = '<div class="k s3" style="margin-top:14px"><h3>Protokoll ' + j.jahr + '</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div class="zeile" style="margin-bottom:6px"><button class="b grau" id="jProtVorlage">Entwurf aus Vorlage einsetzen</button>' +
+      '<button class="b grau" id="jProtDruck">Protokoll drucken / als PDF</button></div>' +
+      '<textarea data-j="protokoll" style="min-height:360px;font-family:Arial,Helvetica,sans-serif;line-height:1.45">' + esc(j.protokoll) + '</textarea></div></div></div>';
+
+    html += '<div class="spalten">' +
+      '<div class="sp">' + termin + to + '</div>' +
+      '<div class="sp gr">' + einladung + liste + dokumente + '</div></div>' + protokoll;
+    html += '<div class="speicherzeile"><button class="b speichern" id="jSpeichern">💾 JHV ' + j.jahr + ' speichern</button>' +
+      '<div class="speicherhinweis" id="jHinweis">' + (j.neu ? 'Noch nicht gespeichert.' : (j.geaendert ? 'Zuletzt gespeichert: ' + esc(j.geaendert) : '')) + '</div></div>';
+    html += '<details class="klapp"><summary>Vorlagen für die JHV bearbeiten <span class="neben">– Einladung, Tagesordnung, Protokoll</span></summary><div class="klapp-in">' +
+      '<div class="zeile" style="margin-top:6px"><select id="jvWahl">' + d.vorlagen.map((x, i) => '<option value="' + i + '">' + esc(x.name) + '</option>').join('') + '</select>' +
+      '<button class="b grau" id="jvSpeichern">Vorlage speichern</button></div>' +
+      '<div class="neben" id="jvHinweis" style="margin-bottom:6px"></div>' +
+      '<label>Betreff / Überschrift</label><input id="jvBetreff" style="width:100%;margin-bottom:8px">' +
+      '<label>Text</label><textarea id="jvText" style="min-height:240px"></textarea>' +
+      '<div class="neben" style="margin-top:6px">Platzhalter aus dem Reiter: {Datum der Versammlung}, {Uhrzeit}, {Ort der Versammlung}, {Antragsfrist}, {Tagesordnung}, ' +
+      '{Tagesordnung mit Platz}, {Anwesend}, {Mitgliederzahl}, {Stimmberechtigt anwesend}, {Beschlussfähig ab}, {Beschlussfähigkeit}, {Gäste}, {Einladung verschickt}. ' +
+      'In Briefen/Mails gehen zusätzlich alle Platzhalter aus „Briefe &amp; Mails“, z. B. {Anrede}.</div></div></details>';
+    $('inhalt').innerHTML = html;
+
+    /* Werte aus dem Formular */
+    const feld = k => document.querySelector('[data-j="' + k + '"]');
+    const stand = () => ({
+      datum: feld('datum').value, uhrzeit: feld('uhrzeit').value.trim(), ort: feld('ort').value.trim(), wahljahr: feld('wahljahr').checked,
+      tagesordnung: feld('tagesordnung').value, gaeste: feld('gaeste').value.trim(), protokoll: feld('protokoll').value,
+      // Abgehakte + frühere Mitglieder, die damals da waren (stehen nicht mehr in der Liste)
+      anwesend: Array.from(document.querySelectorAll('.jAnw:checked')).map(c => c.value).concat(frueher)
+    });
+    const frueher = j.anwesend.filter(n => !d.mitglieder.some(m => m.nr === n));
+    const alt = JSON.stringify({ datum: j.datum, uhrzeit: j.uhrzeit, ort: j.ort, wahljahr: j.wahljahr, tagesordnung: j.tagesordnung,
+      gaeste: j.gaeste, protokoll: j.protokoll, anwesend: d.mitglieder.map(m => m.nr).filter(n => anwesend.has(n)).concat(frueher) });
+    const werte = () => {
+      const s = stand();
+      const anw = d.mitglieder.filter(m => s.anwesend.indexOf(m.nr) !== -1);
+      return {
+        'Datum der Versammlung': deDatum(s.datum) || '__.__.____', 'Uhrzeit': s.uhrzeit || '__:__', 'Ort der Versammlung': s.ort || '________________',
+        'Antragsfrist': deDatum(isoPlus(s.datum, -7)) || '__.__.____', 'Tagesordnung': s.tagesordnung.trim(),
+        'Tagesordnung mit Platz': tagesordnungMitPlatz(s.tagesordnung), 'Anwesend': String(s.anwesend.length), 'Mitgliederzahl': String(M),
+        'Stimmberechtigt anwesend': String(anw.filter(m => m.volljaehrig).length), 'Beschlussfähig ab': String(quorum),
+        'Beschlussfähigkeit': s.anwesend.length >= quorum ? 'beschlussfähig' : 'NICHT beschlussfähig', 'Gäste': s.gaeste || 'keine',
+        'Einladung verschickt': j.einladung || '__.__.____', 'Vereinsname': d.vereinsname, 'Jahr': String(j.jahr)
+      };
+    };
+    const aktualisieren = () => {
+      const s = stand();
+      const geaendert = JSON.stringify(s) !== alt;
+      ungespeichert = geaendert;
+      $('jSpeichern').classList.toggle('offen', geaendert);
+      if (geaendert) { $('jHinweis').className = 'speicherhinweis offen'; $('jHinweis').textContent = 'Änderungen noch nicht gespeichert'; }
+      /* Fristen */
+      const heute = heuteIso();
+      const bis = isoPlus(s.datum, -14), antrag = isoPlus(s.datum, -7);
+      const spaet = s.datum && !j.einladung && heute > bis;
+      $('jFristen').innerHTML = s.datum ? '<table class="info">' +
+        '<tr><td>Einladung verschicken bis</td><td>' + (spaet ? '<span class="chip rot">' : '<b>') + esc(deDatum(bis)) + (spaet ? ' – Frist vorbei!</span>' : '</b>') + ' <span class="neben">(2 Wochen vorher, § 15)</span></td></tr>' +
+        '<tr><td>Ergänzungsanträge bis</td><td><b>' + esc(deDatum(antrag)) + '</b> <span class="neben">(1 Woche vorher, § 15)</span></td></tr>' +
+        '<tr><td>Beschlussfähig ab</td><td><b>' + quorum + '</b> Anwesenden <span class="neben">(¼ von ' + M + ' Mitgliedern, § 17)</span></td></tr></table>'
+        : '<div class="neben">Datum eintragen, dann stehen hier die Fristen.</div>';
+      /* TOP-Hinweis Wahljahr */
+      const hatWahl = /neuwahl|wahlen/i.test(s.tagesordnung);
+      $('jToHinweis').textContent = s.wahljahr && !hatWahl ? 'Wahljahr: TOP „Neuwahlen“ fehlt noch.' :
+        (!s.wahljahr && hatWahl ? 'Kein Wahljahr: TOP „Neuwahlen“ ggf. streichen.' : 'Eine Zeile pro TOP. Gilt für Einladung, Aushang und Protokoll.');
+      /* Quorum */
+      const n = s.anwesend.length;
+      $('jQuorum').innerHTML = n ? '<span class="chip ' + (n >= quorum ? 'gruen' : 'rot') + '">' + n + ' von ' + M + ' anwesend – ' +
+        (n >= quorum ? 'beschlussfähig' : 'nicht beschlussfähig (ab ' + quorum + ')') + '</span>' :
+        M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden.';
+    };
+    document.querySelectorAll('[data-j], .jAnw').forEach(el => { el.addEventListener('input', aktualisieren); el.addEventListener('change', aktualisieren); });
+    aktualisieren();
+
+    /* Jahr wechseln / neu */
+    document.querySelectorAll('[data-jahr]').forEach(b => b.addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeJhv(Number(b.dataset.jahr))); }));
+    $('jNeu').addEventListener('click', () => {
+      if (!verlassenOk()) return;
+      const vorschlag = Math.max(new Date().getFullYear(), ...d.jahre.map(x => x.jahr + 1));
+      const e = prompt('Für welches Jahr?', String(vorschlag));
+      if (e === null) return;
+      if (!/^\d{4}$/.test(e.trim())) { meldung('Bitte ein Jahr wie ' + vorschlag + ' eingeben.', 'fehler'); return; }
+      versuche(() => zeigeJhv(Number(e.trim())));
+    });
+
+    /* Speichern */
+    const speichern = async () => {
+      const r = await rufe('adminJhvSpeichern', token, j.jahr, stand());
+      ungespeichert = false;
+      const y = window.scrollY;
+      await zeigeJhv(j.jahr);
+      window.scrollTo(0, y);
+      $('jHinweis').className = 'speicherhinweis ok';
+      $('jHinweis').textContent = '✓ Gespeichert um ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      return r;
+    };
+    $('jSpeichern').addEventListener('click', () => versuche(speichern));
+
+    /* Einladung → Briefe & Mails mit vorbelegten Werten */
+    $('jEinladung').addEventListener('click', () => versuche(async () => {
+      if (!feld('datum').value || !feld('ort').value.trim()) { meldung('Bitte zuerst Datum und Ort eintragen.', 'fehler'); return; }
+      if (ungespeichert) await rufe('adminJhvSpeichern', token, j.jahr, stand());
+      ungespeichert = false;
+      const w = werte();
+      await zeigeVorlagen(null, { jhv: j, vorlage: 'Einladung Jahreshauptversammlung', extra: {
+        'Datum der Versammlung': w['Datum der Versammlung'], 'Uhrzeit': w['Uhrzeit'], 'Ort der Versammlung': w['Ort der Versammlung'],
+        'Antragsfrist': w['Antragsfrist'], 'Tagesordnung': w['Tagesordnung'] } });
+    }));
+
+    /* Tagesordnung als Aushang */
+    $('jToDruck').addEventListener('click', () => versuche(async () => {
+      const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\nOrt: {Ort der Versammlung}\n\n{Tagesordnung}' };
+      const w = werte();
+      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="betreff">' + esc(fuelle(v.betreff, w)) + '</div><div class="text">' + esc(fuelle(v.text, w)) + '</div></div>');
+    }));
+
+    /* Anwesenheitsliste */
+    $('jAlleAus').addEventListener('click', () => { document.querySelectorAll('.jAnw').forEach(c => { c.checked = false; }); aktualisieren(); });
+    $('jSuche').addEventListener('input', () => {
+      const q = $('jSuche').value.trim().toLowerCase();
+      document.querySelectorAll('#jAnw label').forEach(l => { l.style.display = !q || l.dataset.name.indexOf(q) !== -1 ? '' : 'none'; });
+    });
+    $('jListeDruck').addEventListener('click', () => versuche(async () => {
+      const w = werte();
+      const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td><td>' + esc(m.nr) + '</td>' +
+        '<td>' + (m.volljaehrig ? 'ja' : 'nein (u. 18)') + '</td><td></td></tr>').join('');
+      const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td></td><td>Gast</td><td>nein</td><td></td></tr>').join('');
+      await drucken('<div class="anwliste">' + logoHtml() +
+        '<h1>Anwesenheitsliste</h1><div class="unterkopf">Jahreshauptversammlung ' + esc(d.vereinsname) + '<br>' +
+        esc(w['Datum der Versammlung']) + ', ' + esc(w['Uhrzeit']) + ' Uhr · ' + esc(w['Ort der Versammlung']) + '</div>' +
+        '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17)</div>' +
+        '<table><thead><tr><th>#</th><th>Name</th><th>Mitglied-Nr.</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
+        zeilen + gaeste + '</tbody></table></div>');
+    }));
+
+    /* Dokumente */
+    const dokListe = x => {
+      if (!$('jDokListe')) return;
+      $('jDokListe').innerHTML = (x.dateien.length ? x.dateien.map(f =>
+        '<div><a href="' + esc(sicherUrl(f.url)) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a> <span class="neben">' + esc(f.am) + '</span></div>').join('')
+        : 'Noch keine Dateien.') +
+        (x.ordner ? '<div style="margin-top:6px"><a href="' + esc(sicherUrl(x.ordner)) + '" target="_blank" rel="noopener">Ordner in Drive öffnen</a></div>' : '');
+    };
+    serverRuf('adminJhvDateien', [token, j.jahr]).then(dokListe, () => { if ($('jDokListe')) $('jDokListe').textContent = 'Dateien konnten nicht geladen werden.'; });
+    $('jDokHoch').addEventListener('click', () => versuche(async () => {
+      const f = $('jDokDatei').files[0];
+      if (!f) { meldung('Bitte eine Datei auswählen.', 'fehler'); return; }
+      dokListe(await rufe('adminJhvHochladen', token, j.jahr, await datei64(f), $('jDokName').value));
+      $('jDokDatei').value = ''; $('jDokName').value = '';
+      meldung('Datei gespeichert.', 'ok');
+    }));
+
+    /* Protokoll */
+    $('jProtVorlage').addEventListener('click', () => {
+      const v = vorlage('protokoll');
+      if (!v) { meldung('Vorlage „Protokoll Jahreshauptversammlung“ fehlt (Blatt Vorlagen).', 'fehler'); return; }
+      if (feld('protokoll').value.trim() && !confirm('Das Protokoll enthält schon Text. Durch den Entwurf ersetzen?')) return;
+      feld('protokoll').value = fuelle(v.text, werte());
+      aktualisieren();
+    });
+    $('jProtDruck').addEventListener('click', () => versuche(async () => {
+      const v = vorlage('protokoll');
+      const titel = fuelle(v ? v.betreff : 'Protokoll der Jahreshauptversammlung am {Datum der Versammlung}', werte());
+      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="betreff">' + esc(titel) + '</div><div class="text">' + esc(feld('protokoll').value) + '</div></div>');
+    }));
+
+    /* Vorlagen bearbeiten */
+    const jvLaden = () => {
+      const x = d.vorlagen[$('jvWahl').value];
+      $('jvBetreff').value = x ? x.betreff : '';
+      $('jvText').value = x ? x.text : '';
+      $('jvHinweis').textContent = x && x.hinweis ? 'Hinweis: ' + x.hinweis : '';
+    };
+    if (d.vorlagen.length) {
+      $('jvWahl').addEventListener('change', jvLaden);
+      jvLaden();
+      $('jvSpeichern').addEventListener('click', () => versuche(async () => {
+        const x = d.vorlagen[$('jvWahl').value];
+        await rufe('adminVorlageSpeichern', token, x.name, $('jvBetreff').value, $('jvText').value, x.hinweis);
+        x.betreff = $('jvBetreff').value; x.text = $('jvText').value;
+        meldung('Vorlage „' + x.name + '“ gespeichert.', 'ok');
+      }));
+    }
   }
 
   /* ---------- Start ---------- */
