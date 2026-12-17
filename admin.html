@@ -62,6 +62,8 @@
     .k textarea { min-height: 54px; }
     .k .unter { grid-column: 1 / -1; font-size: 12px; font-weight: 700; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--rand); }
     .k table.info td { padding: 3px 4px; font-size: 13px; }
+    .k table.beitrag td:first-child { width: auto; color: var(--text); }
+    .k table.beitrag tr:last-child td { border-top: 2px solid #c9def3; border-bottom: 0; }
     .speicherzeile { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0 4px; }
     .speicherhinweis { font-size: 13px; min-height: 18px; }
     .speicherhinweis.ok { color: var(--gruen); font-weight: 700; }
@@ -908,6 +910,15 @@
     const bank = kachel(2, 'Bank / SEPA',
       feld('Kontoinhaber', 6) + feld('IBAN', 4) + feld('BIC', 2) + feld('Bank', 2) + feld('Mandatsreferenz', 2) + feld('Mandatsdatum', 2));
     const bemerkung = kachel(3, 'Bemerkung', feld('Bemerkung', 6));
+    const euro = x => Number(x || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const bt = r.beitrag || {};
+    const beitrag = kachel(2, 'Beitrag ' + (bt.jahr || ''), '<div style="grid-column:1/-1">' + (
+      bt.kein ? '<div class="neben">' + esc(bt.kein) + '</div>' :
+      bt.fehler ? '<div class="neben" style="color:var(--rot)">Nicht berechenbar: ' + esc(bt.fehler) + '</div>' :
+      '<table class="info beitrag">' + (bt.posten || []).map(p => '<tr><td>' + esc(p.text) + '</td><td style="text-align:right;white-space:nowrap">' + esc(euro(p.betrag)) + '</td></tr>').join('') +
+        '<tr><td><strong>Abbuchung ' + esc(bt.jahr) + '</strong></td><td style="text-align:right;white-space:nowrap"><strong>' + esc(euro(bt.betrag)) + '</strong></td></tr></table>' +
+        '<div class="neben" style="margin-top:4px;font-size:12px">' + esc([bt.hinweis, bt.mandat && 'Mandat ' + bt.mandat + (bt.iban4 ? ' · IBAN …' + bt.iban4 : ''), 'Wird nach dem Speichern neu berechnet.'].filter(Boolean).join(' · ')) + '</div>'
+    ) + '</div>');
     /* Falls später weitere Felder dazukommen: nicht verlieren, sondern hier zeigen */
     const rest = r.editierbar.filter(k => !benutzt.has(k));
     const weitere = rest.length ? kachel(3, 'Weitere Angaben', rest.map(k => feld(k, 3)).join('')) : '';
@@ -915,7 +926,7 @@
       ['Austritt', 'Satzung bestätigt', 'Flugplatzordnung bestätigt', 'Datenschutz bestätigt', 'Letzter Abgleich', 'Geändert am', 'Geändert von']
         .map(k => '<tr><td>' + esc(k === 'Austritt' && w.Status === 'Verstorben' ? 'Verstorben am' : k) + '</td><td>' + esc(deDatum(w[k]) || '—') + '</td></tr>').join('') + '</table></div>');
     html += '<h2>Daten</h2><div class="spalten">' +
-      '<div class="sp">' + person + mitgliedschaft + bemerkung + weitere + '</div>' +
+      '<div class="sp">' + person + mitgliedschaft + beitrag + bemerkung + weitere + '</div>' +
       '<div class="sp gr">' + verband + bank + verlauf + '</div></div>';
     html += '<div class="speicherzeile"><button class="b speichern" id="speichern">💾 Änderungen speichern</button>' +
       '<div class="speicherhinweis" id="speicherHinweis"></div></div>';
