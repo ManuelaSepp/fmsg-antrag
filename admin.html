@@ -775,11 +775,12 @@
       '<div class="speicherhinweis" id="speicherHinweis"></div></div>';
 
     /* Nachweis hochladen (selten gebraucht, daher eingeklappt) */
-    html += '<details class="klapp"><summary>Nachweis hochladen <span class="neben">– zum Öffnen klicken</span></summary><div class="klapp-in"><div class="raster">' +
-      '<div><label>Art</label><select id="nwArt">' + Object.keys(ARTEN).map(a => '<option value="' + esc(a) + '">' + esc(ARTEN[a]) + '</option>').join('') + '</select></div>' +
+    html += '<details class="klapp"><summary>Nachweis oder Schreiben hochladen <span class="neben">– zum Öffnen klicken</span></summary><div class="klapp-in"><div class="raster">' +
+      '<div><label>Art</label><select id="nwArt">' + Object.keys(ARTEN).map(a => '<option value="' + esc(a) + '">' + esc(ARTEN[a]) + '</option>').join('') +
+      '<option value="Schreiben">Eingehendes Schreiben (Kündigung, Mahnung …) – 3 Jahre aufbewahrt</option></select></div>' +
       '<div><label>Datei (PDF oder Foto)</label><input id="nwDatei" type="file" accept="image/*,.pdf"></div>' +
       '<div><label>Gültig bis</label><input id="nwBis" type="date"></div>' +
-      '<div><label>Nummer (eID / Mitgliedsnr., optional)</label><input id="nwNr"></div></div>' +
+      '<div><label id="nwNrLabel">Nummer (eID / Mitgliedsnr., optional)</label><input id="nwNr"></div></div>' +
       '<div style="margin-top:10px"><button class="b" id="nwHochladen">Hochladen</button></div></div></details>';
 
     /* Dateien (eingeklappt) */
@@ -879,6 +880,11 @@
       linkAnzeigen(await rufe('adminLink', token, nr, 'nachreichen', arten, $('linkSenden').checked));
     }));
 
+    $('nwArt').addEventListener('change', () => {
+      const sch = $('nwArt').value === 'Schreiben';
+      $('nwNrLabel').textContent = sch ? 'Bezeichnung (z. B. Kündigung)' : 'Nummer (eID / Mitgliedsnr., optional)';
+      $('nwBis').closest('div').classList.toggle('hidden', sch);
+    });
     $('nwHochladen').addEventListener('click', () => versuche(async () => {
       if (!verlassenOk()) return;
       const f = $('nwDatei').files[0];
@@ -944,14 +950,19 @@
       '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
       '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
       '<details class="box" id="fBox"><summary><strong>Weitere Empfänger (keine Mitglieder)</strong> <span class="neben">z. B. Gemeinde, Grundstückseigentümer, Gäste – wird nicht gespeichert</span></summary>' +
+      '<div class="zeile" style="margin-top:10px"><select id="abWahl" style="flex:1;min-width:220px"><option value="">– Adressbuch: Kontakt wählen –</option></select>' +
+      '<button class="b grau" id="abDazu">Als Empfänger hinzufügen</button>' +
+      '<button class="b grau" id="abLaden">Zum Bearbeiten laden</button>' +
+      '<button class="b grau" id="abLoeschen">Aus Adressbuch löschen</button></div>' +
       '<div class="raster" style="margin-top:10px">' +
-      '<div><label>Anrede (leer = „Hallo Vorname“ bzw. „Sehr geehrte Damen und Herren“)</label><input id="fAnrede" placeholder="Sehr geehrter Herr Huber"></div>' +
+      '<div><label>Anrede (leer = „Hallo Vorname“ bzw. „Sehr geehrte Damen und Herren“)</label><input id="fAnrede" list="fAnredeListe" placeholder="Sehr geehrter Herr Huber"><datalist id="fAnredeListe"></datalist></div>' +
       '<div><label>Firma / Behörde (optional)</label><input id="fZusatz"></div>' +
       '<div><label>Vorname</label><input id="fVorname"></div><div><label>Nachname</label><input id="fNachname"></div>' +
       '<div><label>Straße und Hausnummer</label><input id="fStrasse"></div>' +
       '<div><label>PLZ</label><input id="fPlz" inputmode="numeric"></div><div><label>Ort</label><input id="fOrt"></div>' +
       '<div><label>E-Mail (nur für E-Mail nötig)</label><input id="fEmail" type="email"></div></div>' +
-      '<div class="zeile" style="margin-top:10px"><button class="b grau" id="fDazu">Empfänger hinzufügen</button></div>' +
+      '<div class="zeile" style="margin-top:10px"><button class="b grau" id="fDazu">Empfänger hinzufügen</button>' +
+      '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="fMerken"> Auch im Adressbuch speichern</label></div>' +
       '<div id="fListe"></div></details>' +
       '<h2>2. Vorlage und Text</h2>' +
       '<div class="zeile"><select id="vWahl" style="min-width:260px">' + optionen() + '</select>' +
@@ -972,7 +983,7 @@
       '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="vOhne"> Ohne Anschrift drucken (1 Blatt für Aushang/Tischvorlage)</label>' +
       '<button class="b gruen" id="vMail">E-Mail senden</button></div>' +
       '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). ' +
-      'statt Drucker geht auch „Als PDF speichern“. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
+      'statt Drucker geht auch „Als PDF speichern“. Jeder Brief wird zusätzlich als PDF in Drive abgelegt (Mitgliedsordner bzw. Ordner „Briefe“) und nach 2 Jahren gelöscht, Kündigung/Ausschluss/Mahnung nach 3 Jahren. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
       'E-Mail: geht an das Mitglied, bei Minderjährigen auch an die Eltern. Heute noch möglich: ' + esc(v.mailRest) + ' E-Mails.</div>' +
       '<div id="vErg" style="margin-top:12px"></div>';
     $('inhalt').innerHTML = html;
@@ -999,13 +1010,31 @@
         (ohne ? ', ' + ohne + ' ohne E-Mail-Adresse' : '') + '.';
     };
     const fNamen = f => [f.zusatz, [f.vorname, f.nachname].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    // Vorschläge für die Anrede aus dem Namen.
+    const anredeVorschlaege = f => {
+      const n = (f.nachname || '').trim(), v = (f.vorname || '').trim();
+      return (n ? ['Sehr geehrte Frau ' + n, 'Sehr geehrter Herr ' + n] : [])
+        .concat(v ? ['Hallo ' + v, 'Liebe ' + v, 'Lieber ' + v] : [])
+        .concat(['Sehr geehrte Damen und Herren']);
+    };
+    const anredeListe = f => anredeVorschlaege(f).map(a => '<option value="' + esc(a) + '">').join('');
+    const fAnredeListe = () => {
+      $('fAnredeListe').innerHTML = anredeListe({ vorname: $('fVorname').value, nachname: $('fNachname').value });
+    };
+    ['fVorname', 'fNachname'].forEach(id => $(id).addEventListener('input', fAnredeListe));
     const renderFrei = () => {
-      $('fListe').innerHTML = freie.map((f, i) =>
-        '<div class="zeile" style="margin:6px 0 0"><span style="flex:1"><b>' + esc(fNamen(f)) + '</b> <span class="neben">' +
+      $('fListe').innerHTML = freie.length ? '<div class="neben" style="margin-top:10px">Ausgewählte weitere Empfänger – Anrede hier jederzeit änderbar (leer = automatisch):</div>' +
+        freie.map((f, i) =>
+        '<div class="zeile" style="margin:6px 0 0"><span style="flex:1;min-width:200px"><b>' + esc(fNamen(f)) + '</b> <span class="neben">' +
         esc([f.strasse, [f.plz, f.ort].filter(Boolean).join(' '), f.email].filter(Boolean).join(' · ')) + '</span></span>' +
-        '<button class="b grau" data-weg="' + i + '">Entfernen</button></div>').join('');
+        '<input data-anrede="' + i + '" list="fAnr' + i + '" value="' + esc(f.anrede || '') + '" placeholder="Anrede" style="flex:1;min-width:200px">' +
+        '<datalist id="fAnr' + i + '">' + anredeListe(f) + '</datalist>' +
+        '<button class="b grau" data-weg="' + i + '">Entfernen</button></div>').join('') : '';
       document.querySelectorAll('[data-weg]').forEach(b => b.addEventListener('click', () => {
         freie.splice(Number(b.dataset.weg), 1); renderFrei();
+      }));
+      document.querySelectorAll('[data-anrede]').forEach(el => el.addEventListener('input', () => {
+        freie[Number(el.dataset.anrede)].anrede = el.value.trim();
       }));
       zaehle();
     };
@@ -1019,7 +1048,41 @@
       renderEmpf();
     }));
     renderEmpf();
-    $('fDazu').addEventListener('click', () => {
+    /* Adressbuch (weitere Empfänger) – wird beim ersten Aufklappen geladen. */
+    let adressbuch = null;
+    const abFelder = ['anrede', 'zusatz', 'vorname', 'nachname', 'strasse', 'plz', 'ort', 'email'];
+    const abIds = { anrede: 'fAnrede', zusatz: 'fZusatz', vorname: 'fVorname', nachname: 'fNachname', strasse: 'fStrasse', plz: 'fPlz', ort: 'fOrt', email: 'fEmail' };
+    const abLaden = async (waehle) => {
+      adressbuch = await rufe('adminAdressbuch', token);
+      $('abWahl').innerHTML = '<option value="">– Adressbuch: Kontakt wählen (' + adressbuch.length + ') –</option>' +
+        adressbuch.map((e, i) => '<option value="' + i + '">' + esc(e.name) + '</option>').join('');
+      const i = adressbuch.findIndex(e => e.name === waehle);
+      if (i >= 0) $('abWahl').value = String(i);
+    };
+    $('fBox').addEventListener('toggle', () => { if ($('fBox').open && !adressbuch) versuche(() => abLaden()); });
+    const abGewaehlt = () => {
+      const e = adressbuch && adressbuch[$('abWahl').value];
+      if (!e) throw new Error('Bitte zuerst einen Kontakt aus dem Adressbuch wählen.');
+      return e;
+    };
+    $('abDazu').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      const f = {}; abFelder.forEach(k => { f[k] = e[k] || ''; });
+      freie.push(f); renderFrei(); meldung(e.name + ' als Empfänger hinzugefügt.', 'ok');
+    }));
+    $('abLaden').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      abFelder.forEach(k => { $(abIds[k]).value = e[k] || ''; });
+      $('fMerken').checked = true;
+    }));
+    $('abLoeschen').addEventListener('click', () => versuche(async () => {
+      const e = abGewaehlt();
+      if (!confirm('„' + e.name + '“ aus dem Adressbuch löschen?')) return;
+      await rufe('adminAdressbuchLoeschen', token, e.name);
+      await abLaden(); meldung('Kontakt gelöscht.', 'ok');
+    }));
+
+    $('fDazu').addEventListener('click', () => versuche(async () => {
       const f = {
         anrede: $('fAnrede').value.trim(), zusatz: $('fZusatz').value.trim(), vorname: $('fVorname').value.trim(),
         nachname: $('fNachname').value.trim(), strasse: $('fStrasse').value.trim(), plz: $('fPlz').value.trim(),
@@ -1027,11 +1090,19 @@
       };
       if (!f.vorname && !f.nachname && !f.zusatz) { meldung('Bitte mindestens einen Namen oder eine Firma eintragen.', 'fehler'); return; }
       if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) { meldung('Die E-Mail-Adresse sieht nicht richtig aus.', 'fehler'); return; }
+      let hinweis = '';
+      if ($('fMerken').checked) {
+        const g = await rufe('adminAdressbuchSpeichern', token, f);
+        await abLaden(g.name);
+        hinweis = g.neu ? ' Im Adressbuch gespeichert.' : ' Adressbuch-Eintrag aktualisiert.';
+      }
       freie.push(f);
       ['fAnrede', 'fZusatz', 'fVorname', 'fNachname', 'fStrasse', 'fPlz', 'fOrt', 'fEmail'].forEach(id => { $(id).value = ''; });
-      meldung('');
+      $('fMerken').checked = false;
+      fAnredeListe();
+      meldung(hinweis ? 'Empfänger hinzugefügt.' + hinweis : '', hinweis ? 'ok' : '');
       renderFrei();
-    });
+    }));
 
     /* Vorlage wählen */
     const ladeVorlage = () => {
@@ -1139,7 +1210,22 @@
       const bild = $('druck').querySelector('img');
       if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
       setTimeout(() => window.print(), 100);
-      meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet.', 'ok');
+      meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet. Ablage in Drive läuft …', 'ok');
+      // Danach als PDF in Drive ablegen (Mitgliedsordner bzw. Ordner „Briefe“), in Paketen.
+      (async () => {
+        let ok = 0; const fe = [];
+        for (let i = 0; i < r.briefe.length; i += 20) {
+          try {
+            const x = await serverRuf('adminBriefeAblegen', [token, r.briefe.slice(i, i + 20).map(b => ({
+              nr: b.nr, name: b.name, anschrift: ohne ? [] : b.anschrift, betreff: b.betreff, text: b.text
+            })), r.absender, (r.ort ? r.ort + ', ' : '') + r.heute,
+              ($('vWahl').selectedOptions[0] || {}).textContent || '', jhvModus ? opts.jhv.jahr : '']);
+            ok += x.abgelegt; fe.push(...x.fehler);
+          } catch (e) { fe.push(fehlerText(e)); }
+        }
+        meldung(r.briefe.length + ' Brief(e) gedruckt, ' + ok + ' als PDF in Drive abgelegt' +
+          (fe.length ? '. Nicht abgelegt: ' + fe.join('; ') : '.'), fe.length ? 'fehler' : 'ok');
+      })();
       if (jhvModus && /^einladung/i.test($('vWahl').selectedOptions[0].textContent)) jhvEinladungVermerken(opts.jhv, ohne ? 'Einladung gedruckt (Aushang)' : r.briefe.length + ' Brief(e) gedruckt');
     }));
 
