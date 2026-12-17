@@ -720,6 +720,10 @@
       '<button class="b grau" id="importOeffnen">Liste importieren</button>' +
       '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button>' +
       '<button class="b rot" id="testOeffnen">Testdaten löschen</button></div>';
+    html += '<div id="abgleichBox" class="box hidden"><strong>Abgleich-Links an alle senden</strong>' +
+      '<div class="neben" style="margin:6px 0">Eigener Text (optional): steht in jeder Mail direkt nach der Anrede, vor dem Link. Danach Vorschau ansehen und senden.</div>' +
+      '<textarea id="abgleichZusatz" placeholder="z. B. wir stellen unsere Mitgliederverwaltung um …"></textarea>' +
+      '<div class="zeile" style="margin-top:8px"><button class="b grau" id="abgleichVorschau">Vorschau</button></div><div id="abgleichErg"></div></div>';
     html += '<div id="testForm" class="box hidden"><strong>Testdaten löschen (nur vor dem Start)</strong>' +
       '<div class="neben" style="margin:6px 0">Leert die Blätter Mitglieder, Eingänge und Änderungslog, legt die Ordner der Test-Anträge in den Papierkorb und macht alle verschickten Links ungültig. ' +
       'Einstellungen und Vorlagen bleiben. Vorher wird automatisch eine Sicherungskopie der Tabelle im App-Ordner angelegt. Nach dem Bestandsimport ist das gesperrt.</div>' +
@@ -800,9 +804,26 @@
       }));
     }));
     $('abgleichAlle').addEventListener('click', () => versuche(async () => {
-      if (!confirm('Allen Mitgliedern ohne Abgleich jetzt ihren persönlichen Abgleich-Link per E-Mail schicken?')) return;
-      const r = await rufe('adminAbgleichLinksAnAlle', token);
-      meldung(r.gesendet + ' E-Mails verschickt' + (r.personen > r.gesendet ? ' (für ' + r.personen + ' Mitglieder, gemeinsame Adressen in einer Mail)' : '') + '.' + (r.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + r.ohneMail.join(', ') : ''), 'ok');
+      const box = $('abgleichBox');
+      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+      $('abgleichZusatz').value = await rufe('adminAbgleichZusatz', token);
+      box.classList.remove('hidden');
+      $('abgleichErg').innerHTML = '';
+    }));
+    $('abgleichVorschau').addEventListener('click', () => versuche(async () => {
+      const r = await rufe('adminAbgleichLinksAnAlle', token, $('abgleichZusatz').value, true);
+      const vor = t => '<pre style="white-space:pre-wrap;font-family:inherit;background:#f6f8fa;padding:10px;border-radius:6px">' + esc(t) + '</pre>';
+      $('abgleichErg').innerHTML = '<div class="neben" style="margin-top:8px"><b>' + r.mails + ' E-Mails an ' + r.personen + ' Mitglieder</b>' +
+        (r.ohneMail.length ? ' · ohne E-Mail-Adresse: ' + esc(r.ohneMail.join(', ')) : '') + '</div>' +
+        (r.beispiel ? '<div style="margin-top:8px"><b>Beispiel:</b>' + vor(r.beispiel) + '</div>' : '') +
+        (r.beispielGemeinsam ? '<div><b>Beispiel gemeinsame Adresse:</b>' + vor(r.beispielGemeinsam) + '</div>' : '') +
+        '<div class="zeile"><button class="b gruen" id="abgleichSenden"' + (r.mails ? '' : ' disabled') + '>Jetzt ' + r.mails + ' E-Mails senden</button></div>';
+      $('abgleichSenden').addEventListener('click', () => versuche(async () => {
+        if (!confirm('Jetzt ' + r.mails + ' E-Mails mit Abgleich-Links senden?')) return;
+        const s = await rufe('adminAbgleichLinksAnAlle', token, $('abgleichZusatz').value, false);
+        $('abgleichBox').classList.add('hidden');
+        meldung(s.gesendet + ' E-Mails verschickt' + (s.personen > s.gesendet ? ' (für ' + s.personen + ' Mitglieder, gemeinsame Adressen in einer Mail)' : '') + '.' + (s.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + s.ohneMail.join(', ') : ''), 'ok');
+      }));
     }));
     $('bSpeichern').addEventListener('click', () => versuche(async () => {
       const r = await rufe('adminMitgliedAnlegen', token, {
