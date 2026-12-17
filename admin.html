@@ -708,7 +708,7 @@
     $('abgleichAlle').addEventListener('click', () => versuche(async () => {
       if (!confirm('Allen Mitgliedern ohne Abgleich jetzt ihren persönlichen Abgleich-Link per E-Mail schicken?')) return;
       const r = await rufe('adminAbgleichLinksAnAlle', token);
-      meldung(r.gesendet + ' E-Mails verschickt.' + (r.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + r.ohneMail.join(', ') : ''), 'ok');
+      meldung(r.gesendet + ' E-Mails verschickt' + (r.personen > r.gesendet ? ' (für ' + r.personen + ' Mitglieder, gemeinsame Adressen in einer Mail)' : '') + '.' + (r.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + r.ohneMail.join(', ') : ''), 'ok');
     }));
     $('bSpeichern').addEventListener('click', () => versuche(async () => {
       const r = await rufe('adminMitgliedAnlegen', token, {
