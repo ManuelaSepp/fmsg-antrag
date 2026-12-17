@@ -834,6 +834,7 @@
     /* Status */
     html += '<div class="zeile">';
     if (w.Status === 'Probezeit') html += '<button class="b gruen" data-status="vollmitglied">Vollmitglied machen</button>';
+    if (w.Status === 'Mitglied') html += '<button class="b grau" data-status="probezeit">Auf Probezeit setzen</button>';
     if (!ausgeschieden(w.Status)) html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>' +
       '<button class="b grau" data-status="verstorben">Verstorben eintragen</button>';
     if (ausgeschieden(w.Status) && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
@@ -950,7 +951,12 @@
       if (!verlassenOk()) return;
       const a = b.dataset.status;
       let datum = '';
-      if (a === 'verstorben') {
+      if (a === 'probezeit') {
+        const ein = /^(\d{4})-(\d{2})-(\d{2})$/.exec(w.Eintritt || '');
+        const vorschlag = ein ? (Number(ein[1]) + 1) + '-' + ein[2] + '-' + ein[3] : '';
+        datum = prompt('Probezeit bis (JJJJ-MM-TT):', vorschlag);
+        if (datum === null) return;
+      } else if (a === 'verstorben') {
         datum = prompt('Sterbedatum (JJJJ-MM-TT):', new Date().toISOString().slice(0, 10));
         if (datum === null) return;
       } else if (a === 'austritt' || a === 'dmfvGekuendigt') {
