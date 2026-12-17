@@ -949,7 +949,7 @@
       '<button class="b grau" id="abLaden">Zum Bearbeiten laden</button>' +
       '<button class="b grau" id="abLoeschen">Aus Adressbuch löschen</button></div>' +
       '<div class="raster" style="margin-top:10px">' +
-      '<div><label>Anrede (leer = „Hallo Vorname“ bzw. „Sehr geehrte Damen und Herren“)</label><input id="fAnrede" placeholder="Sehr geehrter Herr Huber"></div>' +
+      '<div><label>Anrede (leer = „Hallo Vorname“ bzw. „Sehr geehrte Damen und Herren“)</label><input id="fAnrede" list="fAnredeListe" placeholder="Sehr geehrter Herr Huber"><datalist id="fAnredeListe"></datalist></div>' +
       '<div><label>Firma / Behörde (optional)</label><input id="fZusatz"></div>' +
       '<div><label>Vorname</label><input id="fVorname"></div><div><label>Nachname</label><input id="fNachname"></div>' +
       '<div><label>Straße und Hausnummer</label><input id="fStrasse"></div>' +
@@ -1004,13 +1004,31 @@
         (ohne ? ', ' + ohne + ' ohne E-Mail-Adresse' : '') + '.';
     };
     const fNamen = f => [f.zusatz, [f.vorname, f.nachname].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    // Vorschläge für die Anrede aus dem Namen.
+    const anredeVorschlaege = f => {
+      const n = (f.nachname || '').trim(), v = (f.vorname || '').trim();
+      return (n ? ['Sehr geehrte Frau ' + n, 'Sehr geehrter Herr ' + n] : [])
+        .concat(v ? ['Hallo ' + v, 'Liebe ' + v, 'Lieber ' + v] : [])
+        .concat(['Sehr geehrte Damen und Herren']);
+    };
+    const anredeListe = f => anredeVorschlaege(f).map(a => '<option value="' + esc(a) + '">').join('');
+    const fAnredeListe = () => {
+      $('fAnredeListe').innerHTML = anredeListe({ vorname: $('fVorname').value, nachname: $('fNachname').value });
+    };
+    ['fVorname', 'fNachname'].forEach(id => $(id).addEventListener('input', fAnredeListe));
     const renderFrei = () => {
-      $('fListe').innerHTML = freie.map((f, i) =>
-        '<div class="zeile" style="margin:6px 0 0"><span style="flex:1"><b>' + esc(fNamen(f)) + '</b> <span class="neben">' +
+      $('fListe').innerHTML = freie.length ? '<div class="neben" style="margin-top:10px">Ausgewählte weitere Empfänger – Anrede hier jederzeit änderbar (leer = automatisch):</div>' +
+        freie.map((f, i) =>
+        '<div class="zeile" style="margin:6px 0 0"><span style="flex:1;min-width:200px"><b>' + esc(fNamen(f)) + '</b> <span class="neben">' +
         esc([f.strasse, [f.plz, f.ort].filter(Boolean).join(' '), f.email].filter(Boolean).join(' · ')) + '</span></span>' +
-        '<button class="b grau" data-weg="' + i + '">Entfernen</button></div>').join('');
+        '<input data-anrede="' + i + '" list="fAnr' + i + '" value="' + esc(f.anrede || '') + '" placeholder="Anrede" style="flex:1;min-width:200px">' +
+        '<datalist id="fAnr' + i + '">' + anredeListe(f) + '</datalist>' +
+        '<button class="b grau" data-weg="' + i + '">Entfernen</button></div>').join('') : '';
       document.querySelectorAll('[data-weg]').forEach(b => b.addEventListener('click', () => {
         freie.splice(Number(b.dataset.weg), 1); renderFrei();
+      }));
+      document.querySelectorAll('[data-anrede]').forEach(el => el.addEventListener('input', () => {
+        freie[Number(el.dataset.anrede)].anrede = el.value.trim();
       }));
       zaehle();
     };
@@ -1075,6 +1093,7 @@
       freie.push(f);
       ['fAnrede', 'fZusatz', 'fVorname', 'fNachname', 'fStrasse', 'fPlz', 'fOrt', 'fEmail'].forEach(id => { $(id).value = ''; });
       $('fMerken').checked = false;
+      fAnredeListe();
       meldung(hinweis ? 'Empfänger hinzugefügt.' + hinweis : '', hinweis ? 'ok' : '');
       renderFrei();
     }));
