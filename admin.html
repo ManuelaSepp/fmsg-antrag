@@ -65,6 +65,18 @@
     .speicherhinweis { font-size: 13px; min-height: 18px; }
     .speicherhinweis.ok { color: var(--gruen); font-weight: 700; }
     .speicherhinweis.offen { color: #9a5a1c; }
+    .mpop { position: fixed; z-index: 20; width: 600px; max-width: calc(100vw - 20px); background: #fff; border: 1px solid #d3e2f2; border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(30, 60, 100, .15); overflow: hidden; font-size: 13.5px; pointer-events: none; }
+    .mpop .mk { padding: 8px 12px; background: #c9def3; color: #1f4e7a; }
+    .mpop .pg { display: grid; grid-template-columns: 1fr 1fr; }
+    .mpop .pb { padding: 8px 12px; background: #fcfdff; line-height: 1.5; }
+    .mpop .pgr { padding: 8px 12px; background: #fbfefc; border-left: 1px solid #d2e8da; line-height: 1.5; }
+    .mpop h4 { margin: 0 0 3px; font-size: 13px; color: #2b5783; }
+    .mpop .pgr h4 { color: #2a6a44; }
+    .mpop h4 + div, .mpop div + h4 { margin-top: 0; }
+    .mpop .h2 { margin-top: 8px; }
+    .mpop .fehlt { color: var(--rot); font-weight: 700; }
+    .mpop .pf { padding: 5px 12px; font-size: 12px; color: var(--grau); border-top: 1px solid #eef2f7; text-align: right; }
     details.klapp { border: 1px solid var(--rand); border-radius: 10px; margin-top: 10px; background: #fbfcfe; }
     details.klapp > summary { padding: 10px 14px; cursor: pointer; font-weight: 700; }
     details.klapp > summary .neben { font-weight: 400; color: var(--grau); font-size: 13px; }
@@ -620,6 +632,61 @@
   }
 
   /* ---------- Mitglieder ---------- */
+  /* Vorschau beim Überfahren mit der Maus (nur Geräte mit Maus, nur Anzeige) */
+  let vorschauTimer = null;
+  function vorschauWeg() {
+    clearTimeout(vorschauTimer);
+    const alt = document.getElementById('mPop');
+    if (alt) alt.remove();
+  }
+  function vorschauZeigen(el) {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    vorschauWeg();
+    vorschauTimer = setTimeout(() => {
+      const m = mitgliederCache.find(x => String(x.nr) === el.dataset.nr);
+      if (!m || !m.vorschau || !document.body.contains(el)) return;
+      const v = m.vorschau;
+      const zeile = arr => { const t = arr.filter(Boolean).map(esc).join(' · '); return t ? '<div>' + t + '</div>' : ''; };
+      const alter = (() => {
+        const d = String(v.geburtsdatum || '').split('.');
+        if (d.length !== 3) return '';
+        const g = new Date(+d[2], +d[1] - 1, +d[0]), h = new Date();
+        let a = h.getFullYear() - g.getFullYear();
+        if (h < new Date(h.getFullYear(), g.getMonth(), g.getDate())) a--;
+        return isNaN(a) ? '' : ' (' + a + ' J.)';
+      })();
+      const fehlt = '<span class="fehlt">fehlt</span>';
+      const pop = document.createElement('div');
+      pop.id = 'mPop';
+      pop.className = 'mpop';
+      pop.innerHTML =
+        '<div class="mk"><strong>' + esc(m.name) + '</strong> <span class="chip">' + esc(m.nr) + '</span> <span class="chip ' +
+          (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span></div>' +
+        '<div class="pg"><div class="pb"><h4>Person &amp; Kontakt</h4>' +
+          zeile([v.anschrift]) + zeile([m.telefon, m.email]) +
+          (v.geburtsdatum || v.vertreter ? '<div>' + (v.geburtsdatum ? 'geb. ' + esc(v.geburtsdatum) + alter : '') +
+            (v.vertreter ? (v.geburtsdatum ? ' · ' : '') + 'Vertreter: ' + esc(v.vertreter) : '') + '</div>' : '') +
+          '<h4 class="h2">Mitgliedschaft</h4>' +
+          zeile([v.beitrag, m.eintritt && 'Eintritt ' + m.eintritt, m.status === 'Probezeit' && v.probezeitBis && 'Probezeit bis ' + v.probezeitBis,
+            v.austritt && 'Austritt ' + v.austritt]) +
+        '</div><div class="pgr"><h4>Verband &amp; Versicherung</h4>' +
+          zeile([v.dachverband, v.tarif, v.ueberVerein === 'Ja' ? 'über Verein versichert' : '']) +
+          (v.versicherungBis || v.ueberVerein !== 'Ja' ? '<div>Versicherung gültig bis ' + (v.versicherungBis ? '<b>' + esc(v.versicherungBis) + '</b>' : fehlt) + '</div>' : '') +
+          '<div>Kenntnisnachweis bis ' + (v.kenntnisBis ? '<b>' + esc(v.kenntnisBis) + '</b>' : fehlt) + '</div>' +
+          '<h4 class="h2">Bank / SEPA</h4>' +
+          zeile([v.mandat && 'Mandat ' + v.mandat, v.iban4 && 'IBAN …' + v.iban4]) +
+        '</div></div><div class="pf">Klicken öffnet das Mitglied</div>';
+      document.body.appendChild(pop);
+      const r = el.getBoundingClientRect(), b = pop.offsetWidth, hgt = pop.offsetHeight;
+      let left = Math.min(r.left + 280, window.innerWidth - b - 10);
+      let top = r.bottom + 4;
+      if (top + hgt > window.innerHeight - 10) top = Math.max(10, r.top - hgt - 4);
+      pop.style.left = Math.max(10, left) + 'px';
+      pop.style.top = top + 'px';
+    }, 250);
+  }
+  window.addEventListener('scroll', vorschauWeg, { passive: true });
+
   async function zeigeMitglieder(frisch) {
     /* Schon einmal geladen? Dann Liste sofort zeigen und im Hintergrund auffrischen. */
     const sofort = frisch !== true && mitgliederCache.length > 0;
@@ -662,7 +729,11 @@
         '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span>' +
         '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
-      document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => versuche(() => zeigeMitglied(el.dataset.nr))));
+      document.querySelectorAll('[data-nr]').forEach(el => {
+        el.addEventListener('click', () => { vorschauWeg(); versuche(() => zeigeMitglied(el.dataset.nr)); });
+        el.addEventListener('mouseenter', () => vorschauZeigen(el));
+        el.addEventListener('mouseleave', vorschauWeg);
+      });
     };
     const mListe = $('mListe');
     $('suche').addEventListener('input', render);
