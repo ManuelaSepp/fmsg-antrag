@@ -105,6 +105,23 @@
     .empf { max-height: 240px; overflow: auto; border: 1px solid var(--rand); border-radius: 10px; background: #fff; }
     .empf label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--rand); color: var(--text); font-size: 14px; }
     .vorschau { white-space: pre-wrap; background: #fff; border: 1px solid var(--rand); border-radius: 10px; padding: 14px; }
+    /* Änderungsprotokoll */
+    .prot { border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; background: #fff; }
+    .pz { display: grid; grid-template-columns: 128px 96px minmax(0, 1fr); gap: 10px; padding: 9px 12px; border-bottom: 1px solid #edf1f6; font-size: 14px; }
+    .pz:last-child { border-bottom: 0; }
+    .pz:nth-child(even) { background: #fbfcfe; }
+    .pz.mit { grid-template-columns: 128px 96px 170px minmax(0, 1fr); }
+    @media (max-width: 700px) { .pz, .pz.mit { grid-template-columns: 1fr; gap: 2px; } }
+    .pz .zeit { color: var(--grau); font-size: 13px; }
+    .pz .akt { font-weight: 700; }
+    .pz .det { color: #34455c; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+    .pz .alt { background: #fdeeee; color: #8a3a33; padding: 0 4px; border-radius: 4px; text-decoration: line-through; text-decoration-color: #d9a19b; }
+    .pz .neu { background: #e8f6ec; color: #1d5e38; padding: 0 4px; border-radius: 4px; }
+    .wer { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #fff3e6; color: #7a4a1c; }
+    .wer.f { background: #eef2f7; color: #4a5a70; }
+    .pk { font-size: 13px; font-weight: 700; color: #1f4e7a; }
+    a.pk { cursor: pointer; text-decoration: none; }
+    a.pk:hover { text-decoration: underline; }
     #druck { display: none; }
     /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
     @page { size: A4; margin: 15mm 20mm 20mm 20mm; }
@@ -149,6 +166,7 @@
     <button data-tab="mitglieder">Mitglieder</button>
     <button data-tab="listen">Listen</button>
     <button data-tab="vorlagen">Briefe &amp; Mails</button>
+    <button data-tab="protokoll">Protokoll</button>
   </nav>
   <main>
     <div class="karte">
@@ -185,6 +203,48 @@
     'Schülernachweis': 'Schul-/Ausbildungsnachweis',
     'Dachverband': 'Nachweis Dachverband'
   };
+
+  /* ---------- Änderungsprotokoll ---------- */
+  // Details „Feld: alt → neu | Feld: alt → neu“ farbig; alles andere bleibt Text.
+  function protDetails(d) {
+    return String(d || '').split(' | ').map(t => {
+      const m = t.match(/^([^:]{1,60}): (.*) → (.*)$/);
+      return m ? esc(m[1]) + ': <span class="alt">' + esc(m[2]) + '</span> → <span class="neu">' + esc(m[3]) + '</span>' : esc(t);
+    }).join(' · ');
+  }
+  function protZeile(p, mitMitglied) {
+    const fremd = !p.wer || p.wer === 'Formular' || p.wer === 'System';
+    const wer = '<span class="wer' + (fremd ? ' f' : '') + '">' + esc(p.wer === 'System' ? 'Automatisch' : (p.wer || '—')) + '</span>';
+    const bezug = !mitMitglied ? '' : '<div>' + (p.nr
+      ? '<a class="pk" data-mitglied="' + esc(p.nr) + '">' + esc(p.nr) + (p.name ? ' ' + esc(p.name) : '') + '</a>'
+      : '<span class="pk">' + esc(p.eingang || '—') + '</span>') + '</div>';
+    return '<div class="pz' + (mitMitglied ? ' mit' : '') + '"><div class="zeit">' + esc(p.zeit) + '</div><div>' + wer + '</div>' + bezug +
+      '<div><div class="akt">' + esc(p.aktion) + '</div>' + (p.details ? '<div class="det">' + protDetails(p.details) + '</div>' : '') + '</div></div>';
+  }
+
+  let protokollTage = 30, protokollDaten = [];
+  async function zeigeProtokoll() {
+    protokollDaten = await rufe('adminProtokoll', token, protokollTage);
+    const personen = Array.from(new Set(protokollDaten.map(p => p.wer).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'de'));
+    $('inhalt').innerHTML = '<div class="zeile"><input id="pSuche" placeholder="Suchen: Name, Nr., Feld …" style="width:300px;max-width:100%">' +
+      '<select id="pWer"><option value="">Alle Personen</option>' + personen.map(n => '<option>' + esc(n) + '</option>').join('') + '</select>' +
+      '<select id="pTage">' + [[30, 'Letzte 30 Tage'], [365, 'Letztes Jahr'], [0, 'Alles']].map(o =>
+        '<option value="' + o[0] + '"' + (o[0] === protokollTage ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
+      '<div id="pListe"></div>';
+    const zeichne = () => {
+      const q = $('pSuche').value.trim().toLowerCase(), wer = $('pWer').value;
+      const treffer = protokollDaten.filter(p => (!wer || p.wer === wer) &&
+        (!q || [p.zeit, p.wer, p.nr, p.name, p.eingang, p.aktion, p.details].join(' ').toLowerCase().indexOf(q) !== -1));
+      $('pListe').innerHTML = treffer.length ? '<div class="prot">' + treffer.slice(0, 500).map(p => protZeile(p, true)).join('') + '</div>' +
+        (treffer.length > 500 ? '<div class="neben" style="margin-top:6px">Nur die neuesten 500 von ' + treffer.length + ' – bitte Suche nutzen.</div>' : '')
+        : '<div class="leer">Keine Einträge.</div>';
+      document.querySelectorAll('#pListe [data-mitglied]').forEach(a => a.addEventListener('click', () => versuche(() => zeigeMitglied(a.dataset.mitglied))));
+    };
+    $('pSuche').addEventListener('input', zeichne);
+    $('pWer').addEventListener('change', zeichne);
+    $('pTage').addEventListener('change', () => { protokollTage = Number($('pTage').value); versuche(() => zeigeProtokoll()); });
+    zeichne();
+  }
 
   /* ---------- Hilfen ---------- */
   // ISO-Datum (2026-12-14) für die Anzeige als 14.12.2026; anderes bleibt unverändert.
@@ -323,6 +383,7 @@
     if (t === 'mitglieder') return versuche(zeigeMitglieder);
     if (t === 'listen') return zeigeListen();
     if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
+    if (t === 'protokoll') return versuche(() => zeigeProtokoll());
   }
 
   /* ---------- Offen ---------- */
@@ -628,6 +689,14 @@
           '<div><a href="' + esc(sicherUrl(d.url)) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a> <span class="neben">' + esc(d.am) + '</span></div>').join('') : '<div class="leer">Noch keine Dateien.</div>') +
         ordnerLink + '</div>';
     };
+
+    /* Änderungsprotokoll (eingeklappt) */
+    const prot = r.protokoll || [];
+    html += '<details class="klapp"><summary>Änderungsprotokoll (' + prot.length + ')' +
+      (prot.length ? ' <span class="neben">– zuletzt ' + esc(prot[0].zeit) + ', ' + esc(prot[0].wer === 'System' ? 'automatisch' : prot[0].wer) + '</span>' : '') +
+      '</summary><div class="klapp-in">' +
+      (prot.length ? '<div class="prot">' + prot.map(p => protZeile(p, false)).join('') + '</div>' : '<div class="leer">Noch keine Einträge.</div>') +
+      '</div></details>';
 
     $('inhalt').innerHTML = html;
     const dateienBox = $('dateienKlapp');
