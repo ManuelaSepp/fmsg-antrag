@@ -979,13 +979,13 @@
       '<div id="vExtra"></div>' +
       '<h2>3. Erstellen</h2>' +
       '<div class="zeile"><button class="b grau" id="vVorschau">Vorschau</button>' +
-      '<button class="b" id="vDrucken">Brief drucken / als PDF</button>' +
+      '<button class="b" id="vDrucken">Brief drucken / Vorschau</button>' +
       '<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="vOhne"> Ohne Anschrift drucken (1 Blatt für Aushang/Tischvorlage)</label>' +
       '<button class="b gruen" id="vMail">E-Mail senden</button></div>' +
       '<div class="neben">Brief: passt ins Fensterkuvert (DIN lang, Fenster links). ' +
-      'statt Drucker geht auch „Als PDF speichern“. Jeder Brief wird zusätzlich als PDF in Drive abgelegt (Mitgliedsordner bzw. Ordner „Briefe“) und nach 2 Jahren gelöscht, Kündigung/Ausschluss/Mahnung nach 3 Jahren. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
+      'statt Drucker geht auch „Als PDF speichern“. Nach dem Drucken mit „Fertig: in Drive ablegen“ als PDF ablegen (Mitgliedsordner bzw. Ordner „Briefe“) und nach 2 Jahren gelöscht, Kündigung/Ausschluss/Mahnung nach 3 Jahren. Absenderzeile: <b>' + esc(v.absender) + '</b> (änderbar im Blatt Einstellungen → Verein → Briefabsender).<br>' +
       'E-Mail: geht an das Mitglied, bei Minderjährigen auch an die Eltern. Heute noch möglich: ' + esc(v.mailRest) + ' E-Mails.</div>' +
-      '<div id="vErg" style="margin-top:12px"></div>';
+      '<div id="vAblage" style="margin-top:12px"></div><div id="vErg" style="margin-top:12px"></div>';
     $('inhalt').innerHTML = html;
 
     /* Empfänger */
@@ -1152,6 +1152,7 @@
     }
     let zTimer = null;
     ['vBetreff', 'vText'].forEach(id => $(id).addEventListener('input', () => {
+      $('vAblage').innerHTML = '';  // geänderter Text: alte Druckfassung nicht mehr ablegen
       clearTimeout(zTimer); zTimer = setTimeout(zusatzfelder, 400);
     }));
     const extra = () => {
@@ -1210,22 +1211,27 @@
       const bild = $('druck').querySelector('img');
       if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
       setTimeout(() => window.print(), 100);
-      meldung(r.briefe.length + ' Brief(e) zum Drucken vorbereitet. Ablage in Drive läuft …', 'ok');
-      // Danach als PDF in Drive ablegen (Mitgliedsordner bzw. Ordner „Briefe“), in Paketen.
-      (async () => {
+      // Ablage in Drive erst auf Knopfdruck, wenn die Fassung endgültig ist
+      // (das Druckfenster des Browsers dient als PDF-Vorschau).
+      const ablegen = async () => {
         let ok = 0; const fe = [];
         for (let i = 0; i < r.briefe.length; i += 20) {
           try {
-            const x = await serverRuf('adminBriefeAblegen', [token, r.briefe.slice(i, i + 20).map(b => ({
+            const x = await rufe('adminBriefeAblegen', token, r.briefe.slice(i, i + 20).map(b => ({
               nr: b.nr, name: b.name, anschrift: ohne ? [] : b.anschrift, betreff: b.betreff, text: b.text
             })), r.absender, (r.ort ? r.ort + ', ' : '') + r.heute,
-              ($('vWahl').selectedOptions[0] || {}).textContent || '', jhvModus ? opts.jhv.jahr : '']);
+              ($('vWahl').selectedOptions[0] || {}).textContent || '', jhvModus ? opts.jhv.jahr : '');
             ok += x.abgelegt; fe.push(...x.fehler);
           } catch (e) { fe.push(fehlerText(e)); }
         }
-        meldung(r.briefe.length + ' Brief(e) gedruckt, ' + ok + ' als PDF in Drive abgelegt' +
-          (fe.length ? '. Nicht abgelegt: ' + fe.join('; ') : '.'), fe.length ? 'fehler' : 'ok');
-      })();
+        $('vAblage').innerHTML = '';
+        meldung(ok + ' Brief(e) als PDF in Drive abgelegt' + (fe.length ? '. Nicht abgelegt: ' + fe.join('; ') : '.'), fe.length ? 'fehler' : 'ok');
+      };
+      $('vAblage').innerHTML = '<div class="box" style="background:#f3f8ff">Ist das die endgültige Fassung? ' +
+        '<button class="b gruen" id="vAblegen">Fertig: ' + r.briefe.length + ' Brief(e) in Drive ablegen</button> ' +
+        '<span class="neben">Sonst einfach Text ändern und erneut auf „Brief drucken / Vorschau“ klicken – abgelegt wird nur, was du hier bestätigst.</span></div>';
+      $('vAblegen').addEventListener('click', () => versuche(ablegen));
+      meldung(r.briefe.length + ' Brief(e) in der Druckvorschau. Noch nicht in Drive abgelegt.', 'ok');
       if (jhvModus && /^einladung/i.test($('vWahl').selectedOptions[0].textContent)) jhvEinladungVermerken(opts.jhv, ohne ? 'Einladung gedruckt (Aushang)' : r.briefe.length + ' Brief(e) gedruckt');
     }));
 
@@ -1362,6 +1368,26 @@
     if (bild && !bild.complete) await new Promise(ok => { bild.onload = bild.onerror = ok; setTimeout(ok, 1500); });
     setTimeout(() => window.print(), 100);
   }
+  /* Nach dem Drucken: Knopf, um genau diese Fassung als PDF in den JHV-Ordner zu legen
+     (ersetzt eine frühere Fassung derselben Art). */
+  function jhvAblageAnbieten(jahr, art, html) {
+    const box = $('jAblage');
+    if (!box) return;
+    box.innerHTML = '<div class="box" style="background:#f3f8ff;margin-bottom:12px">' + esc(art) + ' ' + esc(jahr) + ' gedruckt. Ist das die endgültige Fassung? ' +
+      '<button class="b gruen" id="jAblegen">Fertig: in Drive ablegen (JHV/' + esc(jahr) + ')</button> ' +
+      '<button class="b grau" id="jAblageNein">Nein</button></div>';
+    $('jAblageNein').addEventListener('click', () => { box.innerHTML = ''; });
+    $('jAblegen').addEventListener('click', () => versuche(async () => {
+      const css = Array.from(document.querySelectorAll('style')).map(x => x.textContent).join('\n');
+      const x = await rufe('adminJhvPdfAblegen', token, jahr, art, html, css);
+      box.innerHTML = '';
+      if (x && x.dateien) {
+        const liste = $('jDokListe');
+        if (liste) liste.innerHTML = x.dateien.map(f => '<div><a href="' + esc(sicherUrl(f.url)) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a> <span class="neben">' + esc(f.am) + '</span></div>').join('');
+      }
+      meldung(art + ' als PDF im JHV-Ordner abgelegt' + (x.ersetzt ? ' (frühere Fassung ersetzt).' : '.'), 'ok');
+    }));
+  }
   function logoHtml() {
     const logo = document.querySelector('header img');
     return logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
@@ -1385,7 +1411,7 @@
     let html = '<div class="zeile jahre">' + jahre.map(x =>
       '<button class="jahr' + (x.jahr === j.jahr ? ' aktiv' : '') + '" data-jahr="' + x.jahr + '">JHV ' + x.jahr +
       (x.datum ? '<span>' + esc(x.datum) + '</span>' : '<span>noch nicht gespeichert</span>') + '</button>').join('') +
-      '<button class="b grau" id="jNeu">+ Neues Jahr</button></div>';
+      '<button class="b grau" id="jNeu">+ Neues Jahr</button></div><div id="jAblage"></div>';
 
     const fristen = '<div id="jFristen" style="grid-column:1/-1"></div>';
     const termin = '<div class="k s1"><h3>Termin &amp; Fristen</h3><div class="in">' +
@@ -1537,8 +1563,10 @@
     $('jToDruck').addEventListener('click', () => versuche(async () => {
       const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}' };
       const w = werte();
-      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>');
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>';
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Tagesordnung', h);
     }));
 
     /* Anwesenheitsliste */
@@ -1552,12 +1580,14 @@
       const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td><td>' + esc(m.nr) + '</td>' +
         '<td>' + (m.volljaehrig ? 'ja' : 'nein (u. 18)') + '</td><td></td></tr>').join('');
       const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td></td><td>Gast</td><td>nein</td><td></td></tr>').join('');
-      await drucken('<div class="anwliste">' + logoHtml() +
+      const h = ('<div class="anwliste">' + logoHtml() +
         '<h1>Anwesenheitsliste</h1><div class="unterkopf">Jahreshauptversammlung ' + esc(d.vereinsname) + '<br>' +
         esc(w['Datum der Versammlung']) + ', ' + esc(w['Uhrzeit']) + ' Uhr · ' + esc(w['Ort der Versammlung']) + '</div>' +
         '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17)</div>' +
         '<table><thead><tr><th>#</th><th>Name</th><th>Mitglied-Nr.</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
         zeilen + gaeste + '</tbody></table></div>');
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Anwesenheitsliste', h);
     }));
 
     /* Dokumente */
@@ -1588,8 +1618,10 @@
     $('jProtDruck').addEventListener('click', () => versuche(async () => {
       const v = vorlage('protokoll');
       const titel = fuelle(v ? v.betreff : 'Protokoll der Jahreshauptversammlung am {Datum der Versammlung}', werte());
-      await drucken('<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
-        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>');
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>';
+      await drucken(h);
+      jhvAblageAnbieten(j.jahr, 'Protokoll', h);
     }));
 
     /* Vorlagen bearbeiten */
