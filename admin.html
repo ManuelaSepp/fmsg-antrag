@@ -59,7 +59,8 @@
     .sp.gr .k.s3 h3 { background: #eef8f1; color: #2a6a44; }
     .k .in { padding: 10px 12px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 8px; }
     .k label { font-size: 12px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .k input, .k textarea { width: 100%; padding: 5px 8px; font-size: 14px; }
+    .k input, .k textarea, .k select { width: 100%; min-width: 0; padding: 5px 8px; font-size: 14px; }
+    .k select { text-overflow: ellipsis; }
     .k textarea { min-height: 54px; }
     .k .unter { grid-column: 1 / -1; font-size: 12px; font-weight: 700; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--rand); }
     .k table.info td { padding: 3px 4px; font-size: 13px; }
@@ -920,7 +921,7 @@
         ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>– bitte wählen –</option>' +
           KATEGORIEN.concat(w[k] && KATEGORIEN.indexOf(w[k]) === -1 ? [w[k]] : []).map(o =>
             '<option' + (o === w[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>' +
-          (sonderKategorie(w[k]) ? '<div class="neben">kein Vereinsbeitrag, nur DMFV</div>' : '')
+          (sonderKategorie(w[k]) ? '<div class="neben" style="font-size:12px">kein Vereinsbeitrag, nur DMFV</div>' : '')
         : k === 'Bemerkung'
         ? '<textarea data-feld="' + esc(k) + '">' + esc(w[k]) + '</textarea>'
         : '<input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '">';
@@ -932,7 +933,7 @@
       feld('Telefon', 3) + feld('Geburtsdatum', 3) + feld('E-Mail', 6) +
       '<div class="unter">Gesetzlicher Vertreter (nur bei Minderjährigen)</div>' +
       feld('Vertreter Name', 3) + feld('Vertreter Telefon', 3) + feld('Vertreter E-Mail', 6));
-    const mitgliedschaft = kachel(2, 'Mitgliedschaft', feld('Beitragskategorie', 2) + feld('Eintritt', 2) + feld('Probezeit bis', 2) + feld('Fliegt nicht', 6));
+    const mitgliedschaft = kachel(2, 'Mitgliedschaft', feld('Beitragskategorie', 3) + feld('Eintritt', 3) + feld('Probezeit bis', 3) + feld('Fliegt nicht', 3));
     const verband = kachel(1, 'Verband & Versicherung',
       feld('Dachverband', 2) + feld('DMFV-Tarif', 2) + feld('Über Verein versichert', 2) + feld('Verbands-Mitgliedsnr.', 3) + feld('eID', 3) +
       feld('Versicherung gültig bis', 3) + feld('DMFV gekündigt am', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3));
