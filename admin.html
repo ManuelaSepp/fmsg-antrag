@@ -881,7 +881,8 @@
     }
     html += '</div>';
     html += '<h2>' + esc(name) + ' <span class="chip">' + esc(w['Mitglied-Nr.']) + '</span> <span class="chip ' +
-      chipFarbe(w.Status) + '">' + esc(w.Status) + '</span></h2>';
+      chipFarbe(w.Status) + '">' + esc(w.Status) + '</span>' +
+      (sonderKategorie(w.Beitragskategorie) ? '<span class="chip apricot" title="kein Vereinsbeitrag, nur DMFV">' + esc(sonderKategorie(w.Beitragskategorie)) + '</span>' : '') + '</h2>';
 
     /* Status */
     html += '<div class="zeile">';
