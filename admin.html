@@ -43,6 +43,7 @@
     .chip.grau { background: #eceff3; color: #4a5668; }
     .chip.gelb { background: var(--gelb); color: #7a5b00; }
     .chip.gruen { background: #e8f6ec; color: #1d5e38; }
+    .chip.lila { background: #f1eafa; color: #5b3d82; margin-left: 4px; }
     /* Mitglied: Daten in Kacheln, zwei Spalten (links blau, rechts grün) */
     .spalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
     @media (max-width: 900px) { .spalten { grid-template-columns: minmax(0, 1fr); } }
@@ -297,6 +298,12 @@
   let tab = 'offen';
   /* Ausgetreten oder verstorben: zählt nicht mehr zu den aktuellen Mitgliedern */
   function ausgeschieden(st) { return st === 'Ausgetreten' || st === 'Verstorben'; }
+  /* Beitragskategorien für das Auswahlfeld. Vorstand und Ehrenmitglied zahlen keinen Vereinsbeitrag (nur DMFV). */
+  const KATEGORIEN = ['Erwachsener', 'Schüler', 'Vorstand', 'Ehrenmitglied'];
+  function sonderKategorie(k) {
+    const t = String(k || '').toLowerCase();
+    return t.indexOf('vorstand') !== -1 ? 'Vorstand' : t.indexOf('ehren') !== -1 ? 'Ehrenmitglied' : '';
+  }
   function chipFarbe(st) { return st === 'Verstorben' ? 'grau' : st === 'Ausgetreten' ? 'rot' : st === 'Probezeit' ? 'gelb' : 'gruen'; }
   let ungespeichert = false;   /* Mitglied: geänderte, nicht gespeicherte Felder */
   function verlassenOk() {
@@ -725,6 +732,7 @@
     if (!sofort) mitgliederCache = await rufe('adminMitglieder', token);
     let html = '<div class="zeile"><input id="suche" placeholder="Suchen: Name, Ort, E-Mail …" style="flex:1;min-width:200px">' +
       '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option>Ausgetreten</option></select>' +
+      '<select id="kategorieFilter"><option value="">Alle Kategorien</option>' + KATEGORIEN.map(k => '<option>' + esc(k) + '</option>').join('') + '</select>' +
       '<button class="b grau" id="neuBestand">Bestandsmitglied anlegen</button>' +
       '<button class="b grau" id="importOeffnen">Liste importieren</button>' +
       '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button>' +
@@ -758,12 +766,17 @@
     const render = () => {
       const q = $('suche').value.toLowerCase();
       const f = $('statusFilter').value;
+      const kf = $('kategorieFilter').value;
+      const kat = m => (m.vorschau && m.vorschau.beitrag) || '';
+      const passtKategorie = m => !kf || (sonderKategorie(kf) ? sonderKategorie(kat(m)) === kf
+        : kf === 'Schüler' ? kat(m).toLowerCase().indexOf('sch') === 0 : !sonderKategorie(kat(m)) && kat(m).toLowerCase().indexOf('sch') !== 0);
       const treffer = mitgliederCache.filter(m =>
-        m.status !== 'Verstorben' && (f ? m.status === f : !ausgeschieden(m.status)) &&
-        (!q || [m.name, m.ort, m.email, m.nr].join(' ').toLowerCase().indexOf(q) !== -1));
+        m.status !== 'Verstorben' && (f ? m.status === f : !ausgeschieden(m.status)) && passtKategorie(m) &&
+        (!q || [m.name, m.ort, m.email, m.nr, kat(m)].join(' ').toLowerCase().indexOf(q) !== -1));
       $('mListe').innerHTML = treffer.length ? treffer.map(m =>
         '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span>' +
-        '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div class="haupt"><strong>' + esc(m.name) + '</strong>' +
+        (sonderKategorie(kat(m)) ? '<span class="chip lila" title="kein Vereinsbeitrag, nur DMFV">' + esc(sonderKategorie(kat(m))) + '</span>' : '') + '<div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('[data-nr]').forEach(el => {
         el.addEventListener('click', () => { vorschauWeg(); navListe = treffer.map(m => String(m.nr)); versuche(() => zeigeMitglied(el.dataset.nr)); });
@@ -774,6 +787,7 @@
     const mListe = $('mListe');
     $('suche').addEventListener('input', render);
     $('statusFilter').addEventListener('change', render);
+    $('kategorieFilter').addEventListener('change', render);
     $('neuBestand').addEventListener('click', () => $('bestandForm').classList.toggle('hidden'));
     $('importOeffnen').addEventListener('click', () => $('importForm').classList.toggle('hidden'));
     const importZeigen = r => {
@@ -901,6 +915,11 @@
       const datum = r.datumsfelder.indexOf(k) !== -1;
       const ctl = k === 'Fliegt nicht'
         ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>Nein</option><option value="Ja"' + (w[k] === 'Ja' ? ' selected' : '') + '>Ja – keine Meldungen zu eID, Kenntnisnachweis, Versicherung</option></select>'
+        : k === 'Beitragskategorie'
+        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>– bitte wählen –</option>' +
+          KATEGORIEN.concat(w[k] && KATEGORIEN.indexOf(w[k]) === -1 ? [w[k]] : []).map(o =>
+            '<option' + (o === w[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>' +
+          (sonderKategorie(w[k]) ? '<div class="neben">kein Vereinsbeitrag, nur DMFV</div>' : '')
         : k === 'Bemerkung'
         ? '<textarea data-feld="' + esc(k) + '">' + esc(w[k]) + '</textarea>'
         : '<input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '">';
