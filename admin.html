@@ -43,7 +43,7 @@
     .chip.grau { background: #eceff3; color: #4a5668; }
     .chip.gelb { background: var(--gelb); color: #7a5b00; }
     .chip.gruen { background: #e8f6ec; color: #1d5e38; }
-    .chip.lila { background: #f1eafa; color: #5b3d82; margin-left: 4px; }
+    .chip.apricot { background: #fff1e6; color: #8a4b14; margin-left: 4px; }
     /* Mitglied: Daten in Kacheln, zwei Spalten (links blau, rechts grün) */
     .spalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
     @media (max-width: 900px) { .spalten { grid-template-columns: minmax(0, 1fr); } }
@@ -776,7 +776,7 @@
       $('mListe').innerHTML = treffer.length ? treffer.map(m =>
         '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span>' +
         '<div class="haupt"><strong>' + esc(m.name) + '</strong>' +
-        (sonderKategorie(kat(m)) ? '<span class="chip lila" title="kein Vereinsbeitrag, nur DMFV">' + esc(sonderKategorie(kat(m))) + '</span>' : '') + '<div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
+        (sonderKategorie(kat(m)) ? '<span class="chip apricot" title="kein Vereinsbeitrag, nur DMFV">' + esc(sonderKategorie(kat(m))) + '</span>' : '') + '<div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('[data-nr]').forEach(el => {
         el.addEventListener('click', () => { vorschauWeg(); navListe = treffer.map(m => String(m.nr)); versuche(() => zeigeMitglied(el.dataset.nr)); });
