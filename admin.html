@@ -302,6 +302,8 @@
   function ausgeschieden(st) { return st === 'Ausgetreten' || st === 'Verstorben'; }
   /* Beitragskategorien für das Auswahlfeld. Vorstand und Ehrenmitglied zahlen keinen Vereinsbeitrag (nur DMFV). */
   const KATEGORIEN = ['Erwachsener', 'Schüler', 'Vorstand', 'Ehrenmitglied'];
+  /* DMFV-Tarife: Hauptperson normaler Tarif; weitere Familienmitglieder „Familie <Klasse>“ (nur Zuschlag) oder „Familie mitversichert“ (0 €). */
+  const TARIFE = ['Basis', 'Komfort', 'Premium', 'Premium Gold', 'Familie Basis', 'Familie Komfort', 'Familie Premium', 'Familie Premium Gold', 'Familie mitversichert'];
   function sonderKategorie(k) {
     const t = String(k || '').toLowerCase();
     return t.indexOf('vorstand') !== -1 ? 'Vorstand' : t.indexOf('ehren') !== -1 ? 'Ehrenmitglied' : '';
@@ -918,6 +920,10 @@
       const datum = r.datumsfelder.indexOf(k) !== -1;
       const ctl = k === 'Fliegt nicht'
         ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>Nein</option><option value="Ja"' + (w[k] === 'Ja' ? ' selected' : '') + '>Ja – keine Meldungen zu eID, Kenntnisnachweis, Versicherung</option></select>'
+        : k === 'DMFV-Tarif'
+        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>–</option>' +
+          TARIFE.concat(w[k] && TARIFE.indexOf(w[k]) === -1 ? [w[k]] : []).map(o =>
+            '<option' + (o === w[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>'
         : k === 'Beitragskategorie'
         ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>– bitte wählen –</option>' +
           KATEGORIEN.concat(w[k] && KATEGORIEN.indexOf(w[k]) === -1 ? [w[k]] : []).map(o =>
@@ -946,11 +952,11 @@
       if (f.hauptFehlt) t += '<div>Nummer ' + esc(w['Familie mit Nr.']) + ' gibt es nicht.</div>';
       if (f.mitglieder && f.mitglieder.length) t += '<div>Hauptperson der Familie. Dazu gehören: ' + f.mitglieder.map(famLink).join(', ') + '</div>';
       if (!t) t = '<div class="neben">Nur bei DMFV-Familie: weitere Familienmitglieder tragen hier die Nummer der Hauptperson ein.</div>';
-      return '<div class="famBox" style="grid-column:span 3">' + t + '</div>';
+      return '<div class="famBox" style="grid-column:span 6">' + t + '</div>';
     };
     const verband = kachel(1, 'Verband & Versicherung',
-      feld('Dachverband', 2) + feld('DMFV-Tarif', 2) + feld('Über Verein versichert', 2) + feld('Verbands-Mitgliedsnr.', 3) + feld('eID', 3) +
-      feld('Versicherung gültig bis', 3) + feld('DMFV gekündigt am', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3) +
+      feld('Dachverband', 2) + feld('DMFV-Tarif', 4) + feld('Über Verein versichert', 3) + feld('Verbands-Mitgliedsnr.', 3) + feld('eID', 3) +
+      feld('DMFV gekündigt am', 3) + feld('Versicherung gültig bis', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3) +
       feld('Familie mit Nr.', 3) + familieBox());
     const bank = kachel(2, 'Bank / SEPA',
       feld('Kontoinhaber', 6) + feld('IBAN', 4) + feld('BIC', 2) + feld('Bank', 2) + feld('Mandatsreferenz', 2) + feld('Mandatsdatum', 2));
