@@ -63,6 +63,8 @@
     .k input, .k textarea, .k select { width: 100%; min-width: 0; padding: 5px 8px; font-size: 14px; }
     .k select { text-overflow: ellipsis; }
     .k textarea { min-height: 54px; }
+    .k .nurlesen { font-weight: 700; font-size: 14px; padding: 6px 2px; white-space: nowrap; }
+    @media (max-width: 600px) { .k .nurlesen { font-size: 12.5px; letter-spacing: -0.2px; } }
     .k .unter { grid-column: 1 / -1; font-size: 12px; font-weight: 700; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--rand); }
     .k table.info td { padding: 3px 4px; font-size: 13px; }
     .k table.beitrag td:first-child { width: auto; color: var(--text); }
@@ -83,6 +85,8 @@
     .mpop .h2 { margin-top: 8px; }
     .mpop .fehlt { color: var(--rot); font-weight: 700; }
     .mpop .pf { padding: 5px 12px; font-size: 12px; color: var(--grau); border-top: 1px solid #eef2f7; text-align: right; }
+    .austrittbox { border: 1px solid #f1d2d2; background: #fffafa; border-radius: 10px; padding: 10px 14px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+    .austrittbox label { display: inline-flex; gap: 5px; align-items: center; font-weight: 400; }
     details.klapp { border: 1px solid var(--rand); border-radius: 10px; margin-top: 10px; background: #fbfcfe; }
     details.klapp > summary { padding: 10px 14px; cursor: pointer; font-weight: 700; }
     details.klapp > summary .neben { font-weight: 400; color: var(--grau); font-size: 13px; }
@@ -892,13 +896,17 @@
     html += '<div class="zeile">';
     if (w.Status === 'Probezeit') html += '<button class="b gruen" data-status="vollmitglied">Vollmitglied machen</button>';
     if (w.Status === 'Mitglied') html += '<button class="b grau" data-status="probezeit">Auf Probezeit setzen</button>';
-    if (!ausgeschieden(w.Status)) html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>' +
-      '<button class="b grau" data-status="verstorben">Verstorben eintragen</button>';
+    if (!ausgeschieden(w.Status)) html += '<button class="b rot" id="austrittAuf">Austritt eintragen</button>';
     if (ausgeschieden(w.Status) && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
       html += '<button class="b" data-status="dmfvGekuendigt">Beim DMFV gekündigt</button>';
     if (ausgeschieden(w.Status)) html += '<button class="b grau" data-status="reaktivieren">' + (w.Status === 'Verstorben' ? 'Verstorben zurücknehmen' : 'Austritt zurücknehmen') + '</button>';
     html += '<button class="b grau" id="ausVorlage">Brief/Mail aus Vorlage</button>';
     html += '</div>';
+    if (!ausgeschieden(w.Status)) html += '<div class="austrittbox hidden" id="austrittBox"><b>Grund:</b>' +
+      '<label><input type="radio" name="agrund" value="austritt" checked> Austritt</label>' +
+      '<label><input type="radio" name="agrund" value="verstorben"> Verstorben</label>' +
+      '<label><span id="aDatumText">Austritt zum</span> <input type="date" id="aDatum" value="' + new Date().getFullYear() + '-12-31"></label>' +
+      '<button class="b rot" id="aOk">Eintragen</button><button class="b grau" id="aAbbr">Abbrechen</button></div>';
 
     /* Links */
     html += '<div class="box"><strong>Persönlicher Link</strong><div class="zeile" style="margin-top:8px">' +
@@ -938,7 +946,7 @@
     };
     const kachel = (stufe, titel, inhalt) => '<div class="k s' + stufe + '"><h3>' + esc(titel) + '</h3><div class="in">' + inhalt + '</div></div>';
     const person = kachel(1, 'Person & Kontakt',
-      feld('Vorname', 3) + feld('Nachname', 3) + feld('Straße', 5) + feld('Hausnummer', 1) + feld('PLZ', 2) + feld('Ort', 4) +
+      feld('Vorname', 2) + feld('Nachname', 2) + '<div style="grid-column:span 2" title="Mitgliedsnummer (nicht änderbar)"><label>Mitglieds-Nr.</label><div class="nurlesen">' + esc(w['Mitglied-Nr.']) + '</div></div>' + feld('Straße', 5) + feld('Hausnummer', 1) + feld('PLZ', 2) + feld('Ort', 4) +
       feld('Telefon', 3) + feld('Geburtsdatum', 3) + feld('E-Mail', 6) +
       '<div class="unter">Gesetzlicher Vertreter (nur bei Minderjährigen)</div>' +
       feld('Vertreter Name', 3) + feld('Vertreter Telefon', 3) + feld('Vertreter E-Mail', 6));
@@ -1017,6 +1025,7 @@
       (prot.length ? '<div class="prot">' + prot.map(p => protZeile(p, false)).join('') + '</div>' : '<div class="leer">Noch keine Einträge.</div>') +
       '</div></details>';
 
+
     $('inhalt').innerHTML = html;
     const dateienBox = $('dateienKlapp');
     dateienHolen.then(d => { if (dateienBox.isConnected) dateienZeigen(d); }, () => {
@@ -1051,6 +1060,28 @@
       versuche(() => zeigeVorlagen([nr]));
     });
 
+    if ($('austrittAuf')) {
+      const heuteIso = new Date().toISOString().slice(0, 10), jahresende = new Date().getFullYear() + '-12-31';
+      $('austrittAuf').addEventListener('click', () => $('austrittBox').classList.toggle('hidden'));
+      $('aAbbr').addEventListener('click', () => $('austrittBox').classList.add('hidden'));
+      document.querySelectorAll('[name="agrund"]').forEach(r => r.addEventListener('change', () => {
+        const tot = r.value === 'verstorben' && r.checked;
+        $('aDatumText').textContent = tot ? 'Sterbedatum' : 'Austritt zum';
+        $('aDatum').value = tot ? heuteIso : jahresende;
+        $('aOk').textContent = tot ? 'Als verstorben eintragen' : 'Eintragen';
+      }));
+      $('aOk').addEventListener('click', () => versuche(async () => {
+        if (!verlassenOk()) return;
+        const a = document.querySelector('[name="agrund"]:checked').value;
+        const datum = $('aDatum').value;
+        if (!datum) { meldung('Bitte ein Datum eingeben.', 'fehler'); return; }
+        if (a === 'verstorben' && !confirm(name + ' wirklich als verstorben eintragen?')) return;
+        await rufe('adminStatus', token, nr, a, datum);
+        await zeigeMitglied(nr);
+        meldung('Gespeichert.', 'ok');
+      }));
+    }
+
     document.querySelectorAll('[data-status]').forEach(b => b.addEventListener('click', () => versuche(async () => {
       if (!verlassenOk()) return;
       const a = b.dataset.status;
@@ -1061,6 +1092,7 @@
         datum = prompt('Probezeit bis (JJJJ-MM-TT):', vorschlag);
         if (datum === null) return;
       } else if (a === 'verstorben') {
+        if (!confirm(name + ' wirklich als verstorben eintragen?')) return;
         datum = prompt('Sterbedatum (JJJJ-MM-TT):', new Date().toISOString().slice(0, 10));
         if (datum === null) return;
       } else if (a === 'austritt' || a === 'dmfvGekuendigt') {
