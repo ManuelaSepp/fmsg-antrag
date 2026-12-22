@@ -159,6 +159,7 @@
     button.jahr span { display: block; font-weight: 400; font-size: 12px; color: var(--grau); }
     button.jahr.aktiv { background: #dce9f7; border-color: #9fc2e6; }
     .k .in > label input[type=checkbox] { width: auto; }
+    .empf input[type=checkbox] { width: auto; flex: none; }
     .wahl { border: 1px dashed #c9d7e8; border-radius: 10px; padding: 8px; margin-bottom: 8px; background: #fff; }
     table.wtab { width: 100%; border-collapse: collapse; }
     table.wtab th { font-size: 12px; color: var(--grau); text-align: left; font-weight: 400; padding: 0 3px; }
@@ -1567,6 +1568,13 @@
     const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + tage);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
+  /* Stimmrecht nach § 14: am Tag der JHV mindestens 18. true / false / null (Geburtsdatum fehlt). */
+  function stimmberechtigt(m, datumIso) {
+    const g = String(m.geburt || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!g) return null;
+    const tag = /^\d{4}-\d{2}-\d{2}$/.test(datumIso || '') ? datumIso : heuteIso();
+    return isoPlus(m.geburt, 0).replace(/^\d{4}/, String(Number(g[1]) + 18)) <= tag;
+  }
   const heuteIso = () => {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -1741,7 +1749,7 @@
       '<div class="empf" id="jAnw">' + d.mitglieder.map(m =>
         '<label data-name="' + esc((m.nachname + ' ' + m.vorname + ' ' + m.nr).toLowerCase()) + '"><input type="checkbox" class="jAnw" value="' + esc(m.nr) + '"' + (anwesend.has(m.nr) ? ' checked' : '') + '>' +
         '<span style="flex:1">' + esc(m.nachname) + ', ' + esc(m.vorname) + ' <span class="neben">' + esc(m.nr) + '</span></span>' +
-        (m.volljaehrig ? '' : '<span class="chip gelb">unter 18</span>') + '</label>').join('') + '</div>' +
+        '<span class="jSt" data-i="' + d.mitglieder.indexOf(m) + '"></span></label>').join('') + '</div>' +
       '<label style="margin-top:8px">Gäste (Namen, optional)</label><input data-j="gaeste" style="width:100%" value="' + esc(j.gaeste) + '">' +
       '</div></details></div></div></div>';
     const dokumente = '<div class="k s3"><h3>Dokumente ' + j.jahr + '</h3><div class="in"><div style="grid-column:1/-1">' +
@@ -1797,7 +1805,7 @@
         'Datum der Versammlung': deDatum(s.datum) || '__.__.____', 'Uhrzeit': s.uhrzeit || '__:__', 'Ort der Versammlung': s.ort || '________________',
         'Antragsfrist': deDatum(isoPlus(s.datum, -7)) || '__.__.____', 'Tagesordnung': s.tagesordnung.trim(),
         'Tagesordnung mit Platz': tagesordnungMitPlatz(s.tagesordnung), 'Anwesend': String(s.anwesend.length), 'Mitgliederzahl': String(M),
-        'Stimmberechtigt anwesend': String(anw.filter(m => m.volljaehrig).length), 'Beschlussfähig ab': String(quorum),
+        'Stimmberechtigt anwesend': String(anw.filter(m => stimmberechtigt(m, s.datum) === true).length), 'Beschlussfähig ab': String(quorum),
         'Beschlussfähigkeit': s.anwesend.length >= quorum ? 'beschlussfähig' : 'NICHT beschlussfähig', 'Gäste': s.gaeste || 'keine',
         'Einladung verschickt': j.einladung || '__.__.____', 'Vereinsname': d.vereinsname, 'Jahr': String(j.jahr)
       };
@@ -1825,9 +1833,22 @@
         (!s.wahljahr && hatWahl ? 'Kein Wahljahr: TOP „Neuwahlen“ ggf. streichen.' : 'Eine Zeile pro TOP. Gilt für Einladung, Aushang und Protokoll.');
       /* Quorum */
       const n = s.anwesend.length;
-      $('jQuorum').innerHTML = n ? '<span class="chip ' + (n >= quorum ? 'gruen' : 'rot') + '">' + n + ' von ' + M + ' anwesend – ' +
-        (n >= quorum ? 'beschlussfähig' : 'nicht beschlussfähig (ab ' + quorum + ')') + '</span>' :
-        M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden.';
+      /* Stimmrecht ab 18 am Tag der JHV (§ 14); Beschlussfähigkeit zählt alle Mitglieder (§ 17). */
+      const st = d.mitglieder.map(m => stimmberechtigt(m, s.datum));
+      document.querySelectorAll('.jSt').forEach(el => {
+        const v = st[Number(el.dataset.i)];
+        el.innerHTML = v === true ? '' : v === false ? '<span class="chip gelb">unter 18</span>' : '<span class="chip rot">Geburtsdatum fehlt</span>';
+      });
+      const anwSt = d.mitglieder.filter((m, k) => s.anwesend.indexOf(m.nr) !== -1);
+      const nJa = anwSt.filter(m => stimmberechtigt(m, s.datum) === true).length;
+      const nUnb = anwSt.filter(m => stimmberechtigt(m, s.datum) === null).length;
+      const ohneGeb = st.filter(v => v === null).length;
+      $('jQuorum').innerHTML = (n ? '<span class="chip ' + (n >= quorum ? 'gruen' : 'rot') + '">' + n + ' von ' + M + ' anwesend – ' +
+        (n >= quorum ? 'beschlussfähig' : 'nicht beschlussfähig (ab ' + quorum + ')') + '</span> ' +
+        '<span class="chip">' + nJa + ' stimmberechtigt</span>' + (nUnb ? ' <span class="chip rot">' + nUnb + ' ohne Geburtsdatum</span>' : '') :
+        M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden · ' + st.filter(v => v === true).length + ' stimmberechtigt (ab 18 am JHV-Tag, § 14).') +
+        (ohneGeb ? '<div class="neben" style="margin-top:4px;color:var(--rot)">Bei ' + ohneGeb + ' Mitglied' + (ohneGeb === 1 ? '' : 'ern') +
+          ' fehlt das Geburtsdatum – Stimmrecht bitte prüfen.</div>' : '');
     };
     document.querySelectorAll('[data-j], .jAnw').forEach(el => { el.addEventListener('input', aktualisieren); el.addEventListener('change', aktualisieren); });
     aktualisieren();
@@ -1939,13 +1960,14 @@
     });
     $('jListeDruck').addEventListener('click', () => versuche(async () => {
       const w = werte();
+      const jhvTag = feld('datum').value;
       const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td><td>' + esc(m.nr) + '</td>' +
-        '<td>' + (m.volljaehrig ? 'ja' : 'nein (u. 18)') + '</td><td></td></tr>').join('');
+        '<td>' + ({ true: 'ja', false: 'nein (unter 18)', null: '? Geb.-Datum fehlt' })[String(stimmberechtigt(m, jhvTag))] + '</td><td></td></tr>').join('');
       const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td></td><td>Gast</td><td>nein</td><td></td></tr>').join('');
       const h = ('<div class="anwliste">' + logoHtml() +
         '<h1>Anwesenheitsliste</h1><div class="unterkopf">Jahreshauptversammlung ' + esc(d.vereinsname) + '<br>' +
         esc(w['Datum der Versammlung']) + ', ' + esc(w['Uhrzeit']) + ' Uhr · ' + esc(w['Ort der Versammlung']) + '</div>' +
-        '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17)</div>' +
+        '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17) · stimmberechtigt sind Mitglieder ab 18 am Tag der Versammlung (§ 14)</div>' +
         '<table><thead><tr><th>#</th><th>Name</th><th>Mitglied-Nr.</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
         zeilen + gaeste + '</tbody></table></div>');
       await drucken(h);
