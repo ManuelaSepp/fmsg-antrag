@@ -159,6 +159,14 @@
     button.jahr span { display: block; font-weight: 400; font-size: 12px; color: var(--grau); }
     button.jahr.aktiv { background: #dce9f7; border-color: #9fc2e6; }
     .k .in > label input[type=checkbox] { width: auto; }
+    .empf input[type=checkbox] { width: auto; flex: none; }
+    .wahl { border: 1px dashed #c9d7e8; border-radius: 10px; padding: 8px; margin-bottom: 8px; background: #fff; }
+    table.wtab { width: 100%; border-collapse: collapse; }
+    table.wtab th { font-size: 12px; color: var(--grau); text-align: left; font-weight: 400; padding: 0 3px; }
+    table.wtab td { padding: 2px 3px; }
+    table.wtab td:first-child input { width: 100%; }
+    table.wtab input.zahl { width: 52px; text-align: center; }
+    button.b.klein { padding: 4px 9px; font-size: 13px; }
     #druck { display: none; }
     /* Anwesenheitsliste (Druck) */
     .anwliste { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; color: #000; }
@@ -169,7 +177,7 @@
     .anwliste th, .anwliste td { border: 1px solid #555; padding: 2.2mm 2mm; text-align: left; }
     .anwliste th { background: #eee; font-size: 9.5pt; }
     .anwliste td:first-child { width: 8mm; text-align: right; }
-    .anwliste td:nth-child(3) { width: 30mm; } .anwliste td:nth-child(4) { width: 28mm; } .anwliste td:last-child { width: 60mm; }
+    .anwliste td:nth-child(3) { width: 34mm; } .anwliste td:last-child { width: 75mm; }
     .anwliste tr { page-break-inside: avoid; }
     .anwliste thead { display: table-header-group; }
     /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
@@ -207,6 +215,8 @@
     .dtext.einladung .to-titel { text-decoration: underline; }
     .dtext .liste-mitte { text-align: center; }
     .dtext .liste-mitte ol { display: inline-block; text-align: left; margin: 2mm 0; padding-left: 6mm; line-height: 1.45; }
+    .dtext .unterschriften { display: flex; gap: 20mm; margin-top: 14mm; break-inside: avoid; }
+    .dtext .unterschriften div { flex: 1; border-top: 1px solid #000; padding-top: 1.5mm; }
     .dtext table.abst { border-collapse: collapse; margin: 3mm 0; min-width: 60%; break-inside: avoid; }
     .dtext table.abst td { border: 1px solid #000; padding: 1mm 3mm; text-align: center; }
     .dtext table.abst td:first-child { text-align: left; }
@@ -1558,6 +1568,13 @@
     const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + tage);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
+  /* Stimmrecht nach § 14: am Tag der JHV mindestens 18. true / false / null (Geburtsdatum fehlt). */
+  function stimmberechtigt(m, datumIso) {
+    const g = String(m.geburt || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!g) return null;
+    const tag = /^\d{4}-\d{2}-\d{2}$/.test(datumIso || '') ? datumIso : heuteIso();
+    return isoPlus(m.geburt, 0).replace(/^\d{4}/, String(Number(g[1]) + 18)) <= tag;
+  }
   const heuteIso = () => {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -1574,15 +1591,28 @@
     return String(text || '').replace(/\{([^{}\n]{1,60})\}/g, (g, n) => Object.prototype.hasOwnProperty.call(w, n.trim().toLowerCase()) ? w[n.trim().toLowerCase()] : g);
   }
   /* Protokoll-Entwurf je TOP im Stil der bisherigen Vereinsprotokolle. */
+  /* Wahlergebnisse als Protokolltext (Tabellen über Zeilen mit |). */
+  function wahlText(wahlen) {
+    return wahlen.filter(x => x.amt || x.kandidaten.some(k => k.name)).map(x => {
+      const ks = x.kandidaten.filter(k => k.name);
+      const sieger = ks.slice().sort((a, b) => Number(b.ja || 0) - Number(a.ja || 0))[0];
+      const zeilen = ['Zur Wahl als ' + (x.amt || '________') + ' stand: ' + (ks.map(k => k.name).join(', ') || '________'), '',
+        '| Neuwahl ' + (x.amt || '') + ' | ja | nein | enthalten'].concat((ks.length ? ks : [{ name: '________' }]).map(k =>
+        '| ' + k.name + ' | ' + (k.ja || '') + ' | ' + (k.nein || '') + ' | ' + (k.enth || '')));
+      if (sieger && sieger.ja !== '' && Number(sieger.ja) > Number(sieger.nein || 0))
+        zeilen.push('', sieger.name + ' ist damit als ' + (x.amt || '________') + ' gewählt und nimmt die Wahl an.');
+      return zeilen.join('\n');
+    }).join('\n\n');
+  }
   function protokollAbschnitte(to, w) {
     const tops = String(to || '').split('\n').map(z => z.trim()).filter(Boolean);
     const teile = tops.map(t => {
       const text = [];
-      if (/begrüßung/i.test(t)) text.push('Beginn der Versammlung: ' + w['Uhrzeit'] + ' Uhr', 'Der erste Vorstand ________ begrüßt alle Anwesenden.');
+      if (/begrüßung/i.test(t)) text.push('Beginn der Versammlung: ' + w['Uhrzeit'] + ' Uhr', 'Der erste Vorstand ' + (w.__leitung || '________') + ' begrüßt alle Anwesenden.');
       if (/beschlussfähig/i.test(t)) text.push('Es waren insgesamt ' + w['Anwesend'] + ' Mitglieder anwesend, wovon ' + w['Stimmberechtigt anwesend'] + ' stimmberechtigt sind.',
         'Somit sind wir ' + w['Beschlussfähigkeit'] + '.');
       if (/entlastung/i.test(t)) text.push((/kassier/i.test(t) ? 'Der Kassier' : 'Die Vorstandschaft') + ' wurde mit ___ Ja-Stimmen, ___ Nein-Stimmen und ___ Enthaltungen entlastet.');
-      if (/wahl/i.test(t)) text.push('Zur Wahl stand: ________', '', '| Neuwahl ________ | ja | nein | enthalten', '| ________ | | |');
+      if (/wahl/i.test(t)) text.push(w.__wahlText || 'Zur Wahl stand: ________\n\n| Neuwahl ________ | ja | nein | enthalten\n| ________ | | |');
       if (/^\d*\.?\s*ende/i.test(t)) text.push('Die Jahreshauptversammlung endete um ______ Uhr.');
       if (!text.length) text.push('');
       return t + '\n' + text.join('\n');
@@ -1606,6 +1636,13 @@
           '<td' + (k === 0 ? ' class="tk"' : '') + '>' + esc(r[c] || '') + '</td>').join('') + '</tr>').join('') + '</table>';
         continue;
       }
+      // Zwei Unterschriftslinien, darunter die Namen: sauber nebeneinander setzen.
+      if (/^\s*_{5,}\s{2,}_{5,}\s*$/.test(z)) {
+        const namen = (zeilen[i + 1] || '').trim().split(/\s{3,}/);
+        html += '<div class="unterschriften"><div>' + esc(namen[0] || '') + '</div><div>' + esc(namen.slice(1).join(' ')) + '</div></div>';
+        i += 2;
+        continue;
+      }
       if (/^\s*\d+\.\s+\S/.test(z)) {
         if (art === 'einladung') {
           const liste = [];
@@ -1614,6 +1651,8 @@
           continue;
         }
         html += '<div class="top">' + esc(z.trim()) + '</div>';
+      } else if (art === 'protokoll' && /^\s*Ort:/.test(z)) {
+        html += '<div class="zl" style="text-align:center">' + esc(z.trim()) + '</div>';
       } else if (/^\s*Tagesordnung:\s*$/.test(z)) {
         html += '<div class="to-titel">Tagesordnung:</div>';
       } else {
@@ -1689,7 +1728,14 @@
       '<div style="grid-column:span 6"><label>Ausweichtermin (optional)</label><input data-j="ausweich" placeholder="z. B. Ausweichtermin bei schlechtem Wetter: Samstag, 16.05." value="' + esc(j.ausweich) + '"></div>' +
       '<label style="grid-column:span 6;display:flex;gap:6px;align-items:center;margin:2px 0;color:var(--text);font-size:14px;white-space:normal">' +
       '<input type="checkbox" data-j="wahljahr"' + (j.wahljahr ? ' checked' : '') + ' style="width:auto"> Wahljahr (Neuwahlen alle 2 Jahre, § 10)</label>' +
+      '<div style="grid-column:span 3"><label>1. Vorstand (leitet die Versammlung)</label><input data-j="leitung" placeholder="Vor- und Nachname" value="' + esc(j.leitung) + '"></div>' +
+      '<div style="grid-column:span 3"><label>Protokoll führt</label><input data-j="protokollfuehrer" placeholder="Vor- und Nachname" value="' + esc(j.protokollfuehrer) + '"></div>' +
       fristen + '</div></div>';
+    const wahlenKachel = '<div class="k s3"><h3>Wahlen</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div class="neben" style="margin-bottom:6px">Ämter und Kandidaten frei eintragen, Stimmen nach der Wahl. Erscheint im Protokoll beim TOP mit „Wahl“.</div>' +
+      '<div id="jWahlen"></div>' +
+      '<div class="zeile" style="margin:8px 0 0"><button class="b grau" id="jWahlNeu">+ Wahl hinzufügen</button>' +
+      '<button class="b grau" id="jWahlProt">Wahlergebnisse ins Protokoll übernehmen</button></div></div></div></div>';
     const to = '<div class="k s2"><h3>Tagesordnung (TOPs)</h3><div class="in"><div style="grid-column:1/-1">' +
       '<textarea data-j="tagesordnung" style="min-height:220px">' + esc(j.tagesordnung) + '</textarea>' +
       '<div class="neben" id="jToHinweis" style="margin-top:4px"></div></div></div></div>';
@@ -1704,8 +1750,8 @@
       '<div class="zeile" style="margin:6px 0"><button class="b grau" id="jAlleAus">Keine</button><input id="jSuche" placeholder="Suchen …" style="flex:1;min-width:120px"></div>' +
       '<div class="empf" id="jAnw">' + d.mitglieder.map(m =>
         '<label data-name="' + esc((m.nachname + ' ' + m.vorname + ' ' + m.nr).toLowerCase()) + '"><input type="checkbox" class="jAnw" value="' + esc(m.nr) + '"' + (anwesend.has(m.nr) ? ' checked' : '') + '>' +
-        '<span style="flex:1">' + esc(m.nachname) + ', ' + esc(m.vorname) + ' <span class="neben">' + esc(m.nr) + '</span></span>' +
-        (m.volljaehrig ? '' : '<span class="chip gelb">unter 18</span>') + '</label>').join('') + '</div>' +
+        '<span style="flex:1">' + esc(m.nachname) + ', ' + esc(m.vorname) + '</span>' +
+        '<span class="jSt" data-i="' + d.mitglieder.indexOf(m) + '"></span></label>').join('') + '</div>' +
       '<label style="margin-top:8px">Gäste (Namen, optional)</label><input data-j="gaeste" style="width:100%" value="' + esc(j.gaeste) + '">' +
       '</div></details></div></div></div>';
     const dokumente = '<div class="k s3"><h3>Dokumente ' + j.jahr + '</h3><div class="in"><div style="grid-column:1/-1">' +
@@ -1719,7 +1765,7 @@
       '<textarea data-j="protokoll" style="min-height:360px;font-family:Arial,Helvetica,sans-serif;line-height:1.45">' + esc(j.protokoll) + '</textarea></div></div></div>';
 
     html += '<div class="spalten">' +
-      '<div class="sp">' + termin + to + '</div>' +
+      '<div class="sp">' + termin + to + wahlenKachel + '</div>' +
       '<div class="sp gr">' + einladung + liste + dokumente + '</div></div>' + protokoll;
     html += '<div class="speicherzeile"><button class="b speichern" id="jSpeichern">💾 JHV ' + j.jahr + ' speichern</button>' +
       '<div class="speicherhinweis" id="jHinweis">' + (j.neu ? 'Noch nicht gespeichert.' : (j.geaendert ? 'Zuletzt gespeichert: ' + esc(j.geaendert) : '')) + '</div></div>';
@@ -1741,21 +1787,27 @@
       vorprogramm: feld('vorprogramm').value.trim(), ausweich: feld('ausweich').value.trim(), wahljahr: feld('wahljahr').checked,
       tagesordnung: feld('tagesordnung').value, gaeste: feld('gaeste').value.trim(), protokoll: feld('protokoll').value,
       // Abgehakte + frühere Mitglieder, die damals da waren (stehen nicht mehr in der Liste)
-      anwesend: Array.from(document.querySelectorAll('.jAnw:checked')).map(c => c.value).concat(frueher)
+      anwesend: Array.from(document.querySelectorAll('.jAnw:checked')).map(c => c.value).concat(frueher),
+      leitung: feld('leitung').value.trim(), protokollfuehrer: feld('protokollfuehrer').value.trim(),
+      wahlen: JSON.parse(JSON.stringify(wahlen))
     });
+    let wahlen = JSON.parse(JSON.stringify(j.wahlen || []));
     const frueher = j.anwesend.filter(n => !d.mitglieder.some(m => m.nr === n));
     const alt = JSON.stringify({ datum: j.datum, uhrzeit: j.uhrzeit, ort: j.ort, vorprogramm: j.vorprogramm, ausweich: j.ausweich, wahljahr: j.wahljahr, tagesordnung: j.tagesordnung,
-      gaeste: j.gaeste, protokoll: j.protokoll, anwesend: d.mitglieder.map(m => m.nr).filter(n => anwesend.has(n)).concat(frueher) });
+      gaeste: j.gaeste, protokoll: j.protokoll, anwesend: d.mitglieder.map(m => m.nr).filter(n => anwesend.has(n)).concat(frueher),
+      leitung: j.leitung, protokollfuehrer: j.protokollfuehrer, wahlen: j.wahlen || [] });
     const werte = () => {
       const s = stand();
       const anw = d.mitglieder.filter(m => s.anwesend.indexOf(m.nr) !== -1);
       const tag = s.datum ? ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(s.datum + 'T12:00:00').getDay()] : '________';
       const w = {
+        'Versammlungsleitung': s.leitung || 'Versammlungsleitung', 'Protokollführung': s.protokollfuehrer || 'Protokollführung',
+        __leitung: s.leitung, __wahlText: wahlText(s.wahlen),
         'Wochentag': tag, 'Vorprogramm': s.vorprogramm, 'Ausweichtermin': s.ausweich, 'Vorjahr': String(j.jahr - 1),
         'Datum der Versammlung': deDatum(s.datum) || '__.__.____', 'Uhrzeit': s.uhrzeit || '__:__', 'Ort der Versammlung': s.ort || '________________',
         'Antragsfrist': deDatum(isoPlus(s.datum, -7)) || '__.__.____', 'Tagesordnung': s.tagesordnung.trim(),
         'Tagesordnung mit Platz': tagesordnungMitPlatz(s.tagesordnung), 'Anwesend': String(s.anwesend.length), 'Mitgliederzahl': String(M),
-        'Stimmberechtigt anwesend': String(anw.filter(m => m.volljaehrig).length), 'Beschlussfähig ab': String(quorum),
+        'Stimmberechtigt anwesend': String(anw.filter(m => stimmberechtigt(m, s.datum) === true).length), 'Beschlussfähig ab': String(quorum),
         'Beschlussfähigkeit': s.anwesend.length >= quorum ? 'beschlussfähig' : 'NICHT beschlussfähig', 'Gäste': s.gaeste || 'keine',
         'Einladung verschickt': j.einladung || '__.__.____', 'Vereinsname': d.vereinsname, 'Jahr': String(j.jahr)
       };
@@ -1783,12 +1835,78 @@
         (!s.wahljahr && hatWahl ? 'Kein Wahljahr: TOP „Neuwahlen“ ggf. streichen.' : 'Eine Zeile pro TOP. Gilt für Einladung, Aushang und Protokoll.');
       /* Quorum */
       const n = s.anwesend.length;
-      $('jQuorum').innerHTML = n ? '<span class="chip ' + (n >= quorum ? 'gruen' : 'rot') + '">' + n + ' von ' + M + ' anwesend – ' +
-        (n >= quorum ? 'beschlussfähig' : 'nicht beschlussfähig (ab ' + quorum + ')') + '</span>' :
-        M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden.';
+      /* Stimmrecht ab 18 am Tag der JHV (§ 14); Beschlussfähigkeit zählt alle Mitglieder (§ 17). */
+      const st = d.mitglieder.map(m => stimmberechtigt(m, s.datum));
+      document.querySelectorAll('.jSt').forEach(el => {
+        const v = st[Number(el.dataset.i)];
+        el.innerHTML = v === true ? '' : v === false ? '<span class="chip gelb">unter 18</span>' : '<span class="chip rot">Geburtsdatum fehlt</span>';
+      });
+      const anwSt = d.mitglieder.filter((m, k) => s.anwesend.indexOf(m.nr) !== -1);
+      const nJa = anwSt.filter(m => stimmberechtigt(m, s.datum) === true).length;
+      const nUnb = anwSt.filter(m => stimmberechtigt(m, s.datum) === null).length;
+      const ohneGeb = st.filter(v => v === null).length;
+      $('jQuorum').innerHTML = (n ? '<span class="chip ' + (n >= quorum ? 'gruen' : 'rot') + '">' + n + ' von ' + M + ' anwesend – ' +
+        (n >= quorum ? 'beschlussfähig' : 'nicht beschlussfähig (ab ' + quorum + ')') + '</span> ' +
+        '<span class="chip">' + nJa + ' stimmberechtigt</span>' + (nUnb ? ' <span class="chip rot">' + nUnb + ' ohne Geburtsdatum</span>' : '') :
+        M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden · ' + st.filter(v => v === true).length + ' stimmberechtigt (ab 18 am JHV-Tag, § 14).') +
+        (ohneGeb ? '<div class="neben" style="margin-top:4px;color:var(--rot)">Bei ' + ohneGeb + ' Mitglied' + (ohneGeb === 1 ? '' : 'ern') +
+          ' fehlt das Geburtsdatum – Stimmrecht bitte prüfen.</div>' : '');
     };
     document.querySelectorAll('[data-j], .jAnw').forEach(el => { el.addEventListener('input', aktualisieren); el.addEventListener('change', aktualisieren); });
     aktualisieren();
+
+    /* Wahlen bearbeiten */
+    const zeichneWahlen = () => {
+      $('jWahlen').innerHTML = wahlen.length ? wahlen.map((x, i) =>
+        '<div class="wahl"><div class="zeile" style="margin-bottom:6px"><label style="margin:0">Amt</label>' +
+        '<input data-w="' + i + '" data-f="amt" value="' + esc(x.amt) + '" placeholder="z. B. 1. Vorstand, Kassier" style="flex:1;min-width:140px">' +
+        '<button class="b rot klein" data-wweg="' + i + '" title="Wahl entfernen">✕</button></div>' +
+        '<table class="wtab"><tr><th>Kandidat/in</th><th>ja</th><th>nein</th><th>enth.</th><th></th></tr>' +
+        x.kandidaten.map((k, n) => '<tr><td><input data-w="' + i + '" data-k="' + n + '" data-f="name" value="' + esc(k.name) + '" placeholder="Name"></td>' +
+          ['ja', 'nein', 'enth'].map(f => '<td><input data-w="' + i + '" data-k="' + n + '" data-f="' + f + '" value="' + esc(k[f]) + '" inputmode="numeric" class="zahl"></td>').join('') +
+          '<td><button class="b grau klein" data-kweg="' + i + '-' + n + '" title="Kandidat entfernen">✕</button></td></tr>').join('') +
+        '</table><button class="b grau klein" data-kneu="' + i + '" style="margin-top:4px">+ Kandidat/in</button></div>').join('')
+        : '<div class="neben">Noch keine Wahl eingetragen.</div>';
+      document.querySelectorAll('#jWahlen [data-w]').forEach(el => el.addEventListener('input', () => {
+        const x = wahlen[Number(el.dataset.w)];
+        if (el.dataset.k === undefined) x.amt = el.value;
+        else x.kandidaten[Number(el.dataset.k)][el.dataset.f] = el.dataset.f === 'name' ? el.value : el.value.replace(/\D/g, '').slice(0, 4);
+        aktualisieren();
+      }));
+      document.querySelectorAll('[data-wweg]').forEach(b => b.addEventListener('click', () => {
+        const x = wahlen[Number(b.dataset.wweg)];
+        if ((x.amt || x.kandidaten.some(k => k.name)) && !confirm('Wahl „' + (x.amt || 'ohne Amt') + '“ entfernen?')) return;
+        wahlen.splice(Number(b.dataset.wweg), 1); zeichneWahlen(); aktualisieren();
+      }));
+      document.querySelectorAll('[data-kneu]').forEach(b => b.addEventListener('click', () => {
+        wahlen[Number(b.dataset.kneu)].kandidaten.push({ name: '', ja: '', nein: '', enth: '' }); zeichneWahlen(); aktualisieren();
+      }));
+      document.querySelectorAll('[data-kweg]').forEach(b => b.addEventListener('click', () => {
+        const [i, n] = b.dataset.kweg.split('-').map(Number);
+        wahlen[i].kandidaten.splice(n, 1); zeichneWahlen(); aktualisieren();
+      }));
+    };
+    zeichneWahlen();
+    $('jWahlNeu').addEventListener('click', () => {
+      wahlen.push({ amt: '', kandidaten: [{ name: '', ja: '', nein: '', enth: '' }] }); zeichneWahlen(); aktualisieren();
+    });
+    // Ersetzt im Protokoll den Text unter dem TOP mit „Wahl“ bis zum nächsten TOP.
+    $('jWahlProt').addEventListener('click', () => {
+      const text = wahlText(wahlen);
+      if (!text) { meldung('Bitte zuerst eine Wahl eintragen.', 'fehler'); return; }
+      const zeilen = feld('protokoll').value.split('\n');
+      const a = zeilen.findIndex(z => /^\s*\d+\.\s+.*wahl/i.test(z));
+      if (a === -1) {
+        feld('protokoll').value = (feld('protokoll').value.trim() ? feld('protokoll').value.replace(/\s*$/, '\n\n') : '') + 'Wahlen\n' + text + '\n';
+      } else {
+        let e = zeilen.findIndex((z, i) => i > a && /^\s*\d+\.\s+\S/.test(z));
+        if (e === -1) e = zeilen.length;
+        feld('protokoll').value = zeilen.slice(0, a + 1).concat(text.split('\n'), [''], zeilen.slice(e)).join('\n');
+      }
+      aktualisieren();
+      feld('protokoll').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      meldung('Wahlergebnisse ins Protokoll übernommen – bitte speichern.', 'ok');
+    });
 
     /* Jahr wechseln / neu */
     document.querySelectorAll('[data-jahr]').forEach(b => b.addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeJhv(Number(b.dataset.jahr))); }));
@@ -1828,7 +1946,7 @@
 
     /* Tagesordnung als Aushang */
     $('jToDruck').addEventListener('click', () => versuche(async () => {
-      const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}' };
+      const v = vorlage('tagesordnung') || { betreff: 'Tagesordnung der Jahreshauptversammlung am {Datum der Versammlung}', text: 'Beginn: {Uhrzeit} Uhr\n\nTagesordnung:\n\n{Tagesordnung}\n\nÜber Eure zahlreiche Anwesenheit würden wir uns sehr freuen.\n\nEure Vorstandschaft' };
       const w = werte();
       const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
         '<div class="titel-mitte">' + esc(fuelle(v.betreff, w)) + '</div>' + druckText(fuelle(v.text, w), 'einladung') + '</div>';
@@ -1844,14 +1962,15 @@
     });
     $('jListeDruck').addEventListener('click', () => versuche(async () => {
       const w = werte();
-      const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td><td>' + esc(m.nr) + '</td>' +
-        '<td>' + (m.volljaehrig ? 'ja' : 'nein (u. 18)') + '</td><td></td></tr>').join('');
-      const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td></td><td>Gast</td><td>nein</td><td></td></tr>').join('');
+      const jhvTag = feld('datum').value;
+      const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td>' +
+        '<td>' + ({ true: 'ja', false: 'nein (unter 18)', null: '? Geb.-Datum fehlt' })[String(stimmberechtigt(m, jhvTag))] + '</td><td></td></tr>').join('');
+      const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td>Gast: </td><td>nein</td><td></td></tr>').join('');
       const h = ('<div class="anwliste">' + logoHtml() +
         '<h1>Anwesenheitsliste</h1><div class="unterkopf">Jahreshauptversammlung ' + esc(d.vereinsname) + '<br>' +
         esc(w['Datum der Versammlung']) + ', ' + esc(w['Uhrzeit']) + ' Uhr · ' + esc(w['Ort der Versammlung']) + '</div>' +
-        '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17)</div>' +
-        '<table><thead><tr><th>#</th><th>Name</th><th>Mitglied-Nr.</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
+        '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17) · stimmberechtigt sind Mitglieder ab 18 am Tag der Versammlung (§ 14)</div>' +
+        '<table><thead><tr><th>#</th><th>Name</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
         zeilen + gaeste + '</tbody></table></div>');
       await drucken(h);
       jhvAblageAnbieten(j.jahr, 'Anwesenheitsliste', h);
