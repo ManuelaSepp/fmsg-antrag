@@ -177,7 +177,7 @@
     .anwliste th, .anwliste td { border: 1px solid #555; padding: 2.2mm 2mm; text-align: left; }
     .anwliste th { background: #eee; font-size: 9.5pt; }
     .anwliste td:first-child { width: 8mm; text-align: right; }
-    .anwliste td:nth-child(3) { width: 30mm; } .anwliste td:nth-child(4) { width: 28mm; } .anwliste td:last-child { width: 60mm; }
+    .anwliste td:nth-child(3) { width: 34mm; } .anwliste td:last-child { width: 75mm; }
     .anwliste tr { page-break-inside: avoid; }
     .anwliste thead { display: table-header-group; }
     /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
@@ -1748,7 +1748,7 @@
       '<div class="zeile" style="margin:6px 0"><button class="b grau" id="jAlleAus">Keine</button><input id="jSuche" placeholder="Suchen …" style="flex:1;min-width:120px"></div>' +
       '<div class="empf" id="jAnw">' + d.mitglieder.map(m =>
         '<label data-name="' + esc((m.nachname + ' ' + m.vorname + ' ' + m.nr).toLowerCase()) + '"><input type="checkbox" class="jAnw" value="' + esc(m.nr) + '"' + (anwesend.has(m.nr) ? ' checked' : '') + '>' +
-        '<span style="flex:1">' + esc(m.nachname) + ', ' + esc(m.vorname) + ' <span class="neben">' + esc(m.nr) + '</span></span>' +
+        '<span style="flex:1">' + esc(m.nachname) + ', ' + esc(m.vorname) + '</span>' +
         '<span class="jSt" data-i="' + d.mitglieder.indexOf(m) + '"></span></label>').join('') + '</div>' +
       '<label style="margin-top:8px">Gäste (Namen, optional)</label><input data-j="gaeste" style="width:100%" value="' + esc(j.gaeste) + '">' +
       '</div></details></div></div></div>';
@@ -1961,14 +1961,14 @@
     $('jListeDruck').addEventListener('click', () => versuche(async () => {
       const w = werte();
       const jhvTag = feld('datum').value;
-      const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td><td>' + esc(m.nr) + '</td>' +
+      const zeilen = d.mitglieder.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(m.nachname) + ', ' + esc(m.vorname) + '</td>' +
         '<td>' + ({ true: 'ja', false: 'nein (unter 18)', null: '? Geb.-Datum fehlt' })[String(stimmberechtigt(m, jhvTag))] + '</td><td></td></tr>').join('');
-      const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td></td><td>Gast</td><td>nein</td><td></td></tr>').join('');
+      const gaeste = Array.from({ length: 6 }, () => '<tr><td></td><td>Gast: </td><td>nein</td><td></td></tr>').join('');
       const h = ('<div class="anwliste">' + logoHtml() +
         '<h1>Anwesenheitsliste</h1><div class="unterkopf">Jahreshauptversammlung ' + esc(d.vereinsname) + '<br>' +
         esc(w['Datum der Versammlung']) + ', ' + esc(w['Uhrzeit']) + ' Uhr · ' + esc(w['Ort der Versammlung']) + '</div>' +
         '<div class="unterkopf">' + M + ' Mitglieder · beschlussfähig ab ' + quorum + ' Anwesenden (§ 17) · stimmberechtigt sind Mitglieder ab 18 am Tag der Versammlung (§ 14)</div>' +
-        '<table><thead><tr><th>#</th><th>Name</th><th>Mitglied-Nr.</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
+        '<table><thead><tr><th>#</th><th>Name</th><th>stimmberechtigt</th><th>Unterschrift</th></tr></thead><tbody>' +
         zeilen + gaeste + '</tbody></table></div>');
       await drucken(h);
       jhvAblageAnbieten(j.jahr, 'Anwesenheitsliste', h);
