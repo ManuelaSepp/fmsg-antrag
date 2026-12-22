@@ -40,8 +40,11 @@
     .eintrag .neben { color: var(--grau); font-size: 13px; }
     .chip { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e8f1fb; color: #1f4e7a; white-space: nowrap; }
     .chip.rot { background: #fde8e6; color: var(--rot); }
+    .chip.grau { background: #eceff3; color: #4a5668; }
     .chip.gelb { background: var(--gelb); color: #7a5b00; }
     .chip.gruen { background: #e8f6ec; color: #1d5e38; }
+    .famBox { font-size: 13px; align-self: end; padding: 6px 8px; border-radius: 8px; background: #fff7f0; border: 1px solid #f3d9c2; }
+    .chip.apricot { background: #fff1e6; color: #8a4b14; margin-left: 4px; }
     /* Mitglied: Daten in Kacheln, zwei Spalten (links blau, rechts grün) */
     .spalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
     @media (max-width: 900px) { .spalten { grid-template-columns: minmax(0, 1fr); } }
@@ -57,14 +60,33 @@
     .sp.gr .k.s3 h3 { background: #eef8f1; color: #2a6a44; }
     .k .in { padding: 10px 12px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 8px; }
     .k label { font-size: 12px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .k input, .k textarea { width: 100%; padding: 5px 8px; font-size: 14px; }
+    .k input, .k textarea, .k select { width: 100%; min-width: 0; padding: 5px 8px; font-size: 14px; }
+    .k select { text-overflow: ellipsis; }
     .k textarea { min-height: 54px; }
+    .k .nurlesen { font-weight: 700; font-size: 14px; padding: 6px 2px; white-space: nowrap; }
+    @media (max-width: 600px) { .k .nurlesen { font-size: 12.5px; letter-spacing: -0.2px; } }
     .k .unter { grid-column: 1 / -1; font-size: 12px; font-weight: 700; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--rand); }
     .k table.info td { padding: 3px 4px; font-size: 13px; }
+    .k table.beitrag td:first-child { width: auto; color: var(--text); }
+    .k table.beitrag tr:last-child td { border-top: 2px solid #c9def3; border-bottom: 0; }
     .speicherzeile { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0 4px; }
     .speicherhinweis { font-size: 13px; min-height: 18px; }
     .speicherhinweis.ok { color: var(--gruen); font-weight: 700; }
     .speicherhinweis.offen { color: #9a5a1c; }
+    .mpop { position: fixed; z-index: 20; width: 600px; max-width: calc(100vw - 20px); background: #fff; border: 1px solid #d3e2f2; border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(30, 60, 100, .15); overflow: hidden; font-size: 13.5px; pointer-events: none; }
+    .mpop .mk { padding: 8px 12px; background: #c9def3; color: #1f4e7a; }
+    .mpop .pg { display: grid; grid-template-columns: 1fr 1fr; }
+    .mpop .pb { padding: 8px 12px; background: #fcfdff; line-height: 1.5; }
+    .mpop .pgr { padding: 8px 12px; background: #fbfefc; border-left: 1px solid #d2e8da; line-height: 1.5; }
+    .mpop h4 { margin: 0 0 3px; font-size: 13px; color: #2b5783; }
+    .mpop .pgr h4 { color: #2a6a44; }
+    .mpop h4 + div, .mpop div + h4 { margin-top: 0; }
+    .mpop .h2 { margin-top: 8px; }
+    .mpop .fehlt { color: var(--rot); font-weight: 700; }
+    .mpop .pf { padding: 5px 12px; font-size: 12px; color: var(--grau); border-top: 1px solid #eef2f7; text-align: right; }
+    .austrittbox { border: 1px solid #f1d2d2; background: #fffafa; border-radius: 10px; padding: 10px 14px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+    .austrittbox label { display: inline-flex; gap: 5px; align-items: center; font-weight: 400; }
     details.klapp { border: 1px solid var(--rand); border-radius: 10px; margin-top: 10px; background: #fbfcfe; }
     details.klapp > summary { padding: 10px 14px; cursor: pointer; font-weight: 700; }
     details.klapp > summary .neben { font-weight: 400; color: var(--grau); font-size: 13px; }
@@ -160,11 +182,11 @@
     /* Brief nach DIN 5008 (Form B) für Fensterkuvert mit Fenster links */
     /* Seitenrand oben/unten 0: dann druckt der Browser keine Kopf-/Fußzeilen
        (Datum, Adresse, Seitenzahl). Den Abstand macht #druck selbst, auf jeder Seite. */
-    @page { size: A4; margin: 0 20mm; }
+    @page { size: A4; margin: 0; }
     @media print {
       body { background: #fff; margin: 0; }
       body > *:not(#druck) { display: none !important; }
-      #druck { display: block; padding: 15mm 0 18mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+      #druck { display: block; padding: 15mm 20mm 18mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     }
     .brief { position: relative; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; color: #000; page-break-after: always; break-after: page; }
     .brief:last-child { page-break-after: auto; break-after: auto; }
@@ -176,6 +198,13 @@
     .brief .betreff { font-weight: 700; margin: 0 0 8mm 5mm; }
     .brief .text { margin-left: 5mm; white-space: pre-wrap; }
     .brief.ohne .kopf { height: 45mm; }
+    /* Falz- und Lochmarken (DIN 5008 Form B): 105 mm und 210 mm, Lochmarke 148,5 mm von oben,
+       5 mm vom linken Blattrand. #druck beginnt 15 mm unter der Blattkante, Rand links 20 mm
+       (als Innenabstand, weil der Browser im Seitenrand nichts druckt). */
+    .brief .marke { position: absolute; left: -15mm; width: 5mm; height: 0; border-top: 0.3mm solid #000; }
+    .brief .marke.loch { width: 8mm; }
+    .brief .marke.m1 { top: 90mm; } .brief .marke.m2 { top: 133.5mm; } .brief .marke.m3 { top: 195mm; }
+    @media screen { .brief .marke { display: none; } }
     .titel-mitte { text-align: center; font-weight: 700; text-decoration: underline; font-size: 12.5pt; margin: 0 0 8mm; }
     .dtext { margin-left: 5mm; }
     .dtext .zl { white-space: pre-wrap; min-height: 1.4em; }
@@ -192,6 +221,26 @@
     .dtext table.abst td:first-child { text-align: left; }
     .dtext table.abst td.tk { font-weight: 700; }
     .brief.ohne .datum { top: 34mm; }
+    /* Vorstand: Beschlüsse */
+    .bes { border: 1px solid #d2e8da; border-radius: 10px; background: #fff; padding: 8px 10px; margin-bottom: 8px; }
+    .bes-kopf, .bes-zeile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+    .bes-zeile { margin: 6px 0 0; }
+    .bes label.inl { display: flex; gap: 4px; align-items: center; margin: 0; font-size: 12.5px; color: var(--grau); white-space: nowrap; }
+    .bes .bJa, .bes .bNein, .bes .bEnth { width: 46px; }
+    .bes input[type=checkbox] { width: auto; }
+    .bes .bWeg { padding: 4px 9px; }
+    .bes .bHinweis { color: #9a5a1c; margin-top: 4px; }
+    .bbuch { border: 1px solid var(--rand); border-radius: 10px; overflow: hidden; background: #fff; }
+    .bb { display: grid; grid-template-columns: 90px minmax(0, 1fr) 190px 150px 90px; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #edf1f6; font-size: 14px; }
+    .bb:last-child { border-bottom: 0; }
+    .bb:nth-child(even) { background: #fbfcfe; }
+    .bb.erl { color: #5d6b7e; }
+    .bb .bbtext { white-space: pre-wrap; color: #34455c; font-size: 13px; margin-top: 2px; }
+    @media (max-width: 800px) { .bb { grid-template-columns: 1fr; gap: 4px; } }
+    .anwliste table.bbdruck { table-layout: fixed; width: calc(100% - 1px); }
+    .anwliste table.bbdruck td { vertical-align: top; width: auto; text-align: left; overflow-wrap: anywhere; }
+    .anwliste table.bbdruck th:nth-child(1) { width: 18mm; } .anwliste table.bbdruck td:first-child, .anwliste table.bbdruck td:nth-child(2) { white-space: nowrap; }
+    .anwliste table.bbdruck th:nth-child(2) { width: 25mm; } .anwliste table.bbdruck th:nth-child(4) { width: 34mm; } .anwliste table.bbdruck th:nth-child(5) { width: 30mm; }
   </style>
 </head>
 <body>
@@ -214,12 +263,14 @@
   </header>
   <nav>
     <button data-tab="offen" class="aktiv">Offen</button>
-    <button data-tab="eingaenge">Archiv</button>
     <button data-tab="mitglieder">Mitglieder</button>
     <button data-tab="listen">Listen</button>
     <button data-tab="vorlagen">Briefe &amp; Mails</button>
     <button data-tab="jhv">JHV</button>
+    <button data-tab="vorstand">Vorstand</button>
     <button data-tab="protokoll">Änderungslog</button>
+    <button data-tab="eingaenge">Archiv</button>
+    <button data-tab="verstorbene">Verstorbene</button>
   </nav>
   <main>
     <div class="karte">
@@ -260,6 +311,17 @@
   const $ = id => document.getElementById(id);
   let token = '';
   let tab = 'offen';
+  /* Ausgetreten oder verstorben: zählt nicht mehr zu den aktuellen Mitgliedern */
+  function ausgeschieden(st) { return st === 'Ausgetreten' || st === 'Verstorben'; }
+  /* Beitragskategorien für das Auswahlfeld. Vorstand und Ehrenmitglied zahlen keinen Vereinsbeitrag (nur DMFV). */
+  const KATEGORIEN = ['Erwachsener', 'Schüler', 'Vorstand', 'Ehrenmitglied'];
+  /* DMFV-Tarife: Hauptperson normaler Tarif; weitere Familienmitglieder „Familie <Klasse>“ (nur Zuschlag) oder „Familie mitversichert“ (0 €). */
+  const TARIFE = ['Basis', 'Komfort', 'Premium', 'Premium Gold', 'Familie Basis', 'Familie Komfort', 'Familie Premium', 'Familie Premium Gold', 'Familie mitversichert'];
+  function sonderKategorie(k) {
+    const t = String(k || '').toLowerCase();
+    return t.indexOf('vorstand') !== -1 ? 'Vorstand' : t.indexOf('ehren') !== -1 ? 'Ehrenmitglied' : '';
+  }
+  function chipFarbe(st) { return st === 'Verstorben' ? 'grau' : st === 'Ausgetreten' ? 'rot' : st === 'Probezeit' ? 'gelb' : 'gruen'; }
   let ungespeichert = false;   /* Mitglied: geänderte, nicht gespeicherte Felder */
   function verlassenOk() {
     if (!ungespeichert) return true;
@@ -269,6 +331,7 @@
   }
   window.addEventListener('beforeunload', e => { if (ungespeichert) { e.preventDefault(); e.returnValue = ''; } });
   let mitgliederCache = [];
+  let navListe = [];   /* Reihenfolge der zuletzt angezeigten Liste für ◀ Voriges / Nächstes ▶ */
 
   const ARTEN = {
     'Versicherung': 'Versicherungsnachweis',
@@ -496,10 +559,12 @@
     if (t === 'offen') return versuche(zeigeOffen);
     if (t === 'eingaenge') return versuche(() => zeigeEingaenge());
     if (t === 'mitglieder') return versuche(zeigeMitglieder);
+    if (t === 'verstorbene') return versuche(zeigeVerstorbene);
     if (t === 'listen') return zeigeListen();
     if (t === 'vorlagen') return versuche(() => zeigeVorlagen());
     if (t === 'protokoll') return versuche(() => zeigeProtokoll());
     if (t === 'jhv') return versuche(() => zeigeJhv());
+    if (t === 'vorstand') return versuche(() => zeigeVorstand());
   }
 
   /* ---------- Offen ---------- */
@@ -508,7 +573,7 @@
     const r = await rufe('adminUebersicht', token);
     papierUrl = r.papierUrl;
     $('wer').textContent = 'Angemeldet: ' + r.name;
-    const farbe = { Eingang: 'gruen', Probezeit: '', Nachweis: 'gelb', Versicherung: 'gelb', SEPA: 'gelb', DMFV: 'rot', Löschen: 'rot' };
+    const farbe = { Eingang: 'gruen', Probezeit: '', Nachweis: 'gelb', Versicherung: 'gelb', SEPA: 'gelb', Familie: 'apricot', DMFV: 'rot', Löschen: 'rot' };
     const hatVersicherung = r.offen.some(o => o.typ === 'Versicherung');
 
     let html = '<div class="zeile"><span class="chip gruen">' + r.anzahl.mitglieder + ' Mitglieder</span>' +
@@ -607,16 +672,92 @@
   }
 
   /* ---------- Mitglieder ---------- */
+  /* Vorschau beim Überfahren mit der Maus (nur Geräte mit Maus, nur Anzeige) */
+  let vorschauTimer = null;
+  function vorschauWeg() {
+    clearTimeout(vorschauTimer);
+    const alt = document.getElementById('mPop');
+    if (alt) alt.remove();
+  }
+  function vorschauZeigen(el) {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    vorschauWeg();
+    vorschauTimer = setTimeout(() => {
+      const m = mitgliederCache.find(x => String(x.nr) === el.dataset.nr);
+      if (!m || !m.vorschau || !document.body.contains(el)) return;
+      const v = m.vorschau;
+      const zeile = arr => { const t = arr.filter(Boolean).map(esc).join(' · '); return t ? '<div>' + t + '</div>' : ''; };
+      const alter = (() => {
+        const d = String(v.geburtsdatum || '').split('.');
+        if (d.length !== 3) return '';
+        const g = new Date(+d[2], +d[1] - 1, +d[0]), h = new Date();
+        let a = h.getFullYear() - g.getFullYear();
+        if (h < new Date(h.getFullYear(), g.getMonth(), g.getDate())) a--;
+        return isNaN(a) ? '' : ' (' + a + ' J.)';
+      })();
+      const fehlt = '<span class="fehlt">fehlt</span>';
+      const pop = document.createElement('div');
+      pop.id = 'mPop';
+      pop.className = 'mpop';
+      pop.innerHTML =
+        '<div class="mk"><strong>' + esc(m.name) + '</strong> <span class="chip">' + esc(m.nr) + '</span> <span class="chip ' +
+          chipFarbe(m.status) + '">' + esc(m.status) + '</span></div>' +
+        '<div class="pg"><div class="pb"><h4>Person &amp; Kontakt</h4>' +
+          zeile([v.anschrift]) + zeile([m.telefon, m.email]) +
+          (v.geburtsdatum || v.vertreter ? '<div>' + (v.geburtsdatum ? 'geb. ' + esc(v.geburtsdatum) + alter : '') +
+            (v.vertreter ? (v.geburtsdatum ? ' · ' : '') + 'Vertreter: ' + esc(v.vertreter) : '') + '</div>' : '') +
+          '<h4 class="h2">Mitgliedschaft</h4>' +
+          zeile([v.beitrag, m.eintritt && 'Eintritt ' + m.eintritt, m.status === 'Probezeit' && v.probezeitBis && 'Probezeit bis ' + v.probezeitBis,
+            v.austritt && (m.status === 'Verstorben' ? 'verstorben ' : 'Austritt ') + v.austritt]) +
+        '</div><div class="pgr"><h4>Verband &amp; Versicherung</h4>' +
+          zeile([v.dachverband, v.tarif, v.ueberVerein === 'Ja' ? 'über Verein versichert' : '']) +
+          (v.versicherungBis || v.ueberVerein !== 'Ja' ? '<div>Versicherung gültig bis ' + (v.versicherungBis ? '<b>' + esc(v.versicherungBis) + '</b>' : (v.versicherungPflicht ? fehlt : '–')) + '</div>' : '') +
+          '<div>Kenntnisnachweis bis ' + (v.kenntnisBis ? '<b>' + esc(v.kenntnisBis) + '</b>' : fehlt) + '</div>' +
+          '<h4 class="h2">Bank / SEPA</h4>' +
+          zeile([v.mandat && 'Mandat ' + v.mandat, v.iban4 && 'IBAN …' + v.iban4]) +
+        '</div></div><div class="pf">Klicken öffnet das Mitglied</div>';
+      document.body.appendChild(pop);
+      const r = el.getBoundingClientRect(), b = pop.offsetWidth, hgt = pop.offsetHeight;
+      let left = Math.min(r.left + 280, window.innerWidth - b - 10);
+      let top = r.bottom + 4;
+      if (top + hgt > window.innerHeight - 10) top = Math.max(10, r.top - hgt - 4);
+      pop.style.left = Math.max(10, left) + 'px';
+      pop.style.top = top + 'px';
+    }, 250);
+  }
+  window.addEventListener('scroll', vorschauWeg, { passive: true });
+
+  /* ---------- Verstorbene (eigene Seite) ---------- */
+  async function zeigeVerstorbene() {
+    mitgliederCache = await rufe('adminMitglieder', token);
+    const tag = d => String(d || '').split('.').reverse().join('');
+    const liste = mitgliederCache.filter(m => m.status === 'Verstorben')
+      .sort((a, b) => tag(b.vorschau && b.vorschau.austritt) < tag(a.vorschau && a.vorschau.austritt) ? -1 : 1);
+    $('inhalt').innerHTML = '<h2>Verstorbene Mitglieder</h2>' +
+      '<div class="neben" style="margin-bottom:10px">Eintragen über das Mitglied: „Verstorben eintragen“. Sie bekommen keine Mails und keinen Einzug mehr und stehen in keiner Liste.</div>' +
+      '<div class="liste">' + (liste.length ? liste.map(m =>
+        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip grau">✝</span>' +
+        '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' +
+        esc(['Mitglied seit ' + (m.eintritt || '?'), m.vorschau && m.vorschau.austritt ? 'verstorben am ' + m.vorschau.austritt : ''].filter(Boolean).join(' · ')) +
+        '</div></div><span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Einträge.</div>') + '</div>';
+    document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => { navListe = liste.map(m => String(m.nr)); versuche(() => zeigeMitglied(el.dataset.nr)); }));
+  }
+
   async function zeigeMitglieder(frisch) {
     /* Schon einmal geladen? Dann Liste sofort zeigen und im Hintergrund auffrischen. */
     const sofort = frisch !== true && mitgliederCache.length > 0;
     if (!sofort) mitgliederCache = await rufe('adminMitglieder', token);
     let html = '<div class="zeile"><input id="suche" placeholder="Suchen: Name, Ort, E-Mail …" style="flex:1;min-width:200px">' +
       '<select id="statusFilter"><option value="">Alle außer Ausgetretene</option><option>Mitglied</option><option>Probezeit</option><option>Ausgetreten</option></select>' +
+      '<select id="kategorieFilter"><option value="">Alle Kategorien</option>' + KATEGORIEN.map(k => '<option>' + esc(k) + '</option>').join('') + '</select>' +
       '<button class="b grau" id="neuBestand">Bestandsmitglied anlegen</button>' +
       '<button class="b grau" id="importOeffnen">Liste importieren</button>' +
       '<button class="b" id="abgleichAlle">Abgleich-Links an alle senden</button>' +
       '<button class="b rot" id="testOeffnen">Testdaten löschen</button></div>';
+    html += '<div id="abgleichBox" class="box hidden"><strong>Abgleich-Links an alle senden</strong>' +
+      '<div class="neben" style="margin:6px 0">Eigener Text (optional): steht in jeder Mail direkt nach der Anrede, vor dem Link. Danach Vorschau ansehen und senden.</div>' +
+      '<textarea id="abgleichZusatz" placeholder="z. B. wir stellen unsere Mitgliederverwaltung um …"></textarea>' +
+      '<div class="zeile" style="margin-top:8px"><button class="b grau" id="abgleichVorschau">Vorschau</button></div><div id="abgleichErg"></div></div>';
     html += '<div id="testForm" class="box hidden"><strong>Testdaten löschen (nur vor dem Start)</strong>' +
       '<div class="neben" style="margin:6px 0">Leert die Blätter Mitglieder, Eingänge und Änderungslog, legt die Ordner der Test-Anträge in den Papierkorb und macht alle verschickten Links ungültig. ' +
       'Einstellungen und Vorlagen bleiben. Vorher wird automatisch eine Sicherungskopie der Tabelle im App-Ordner angelegt. Nach dem Bestandsimport ist das gesperrt.</div>' +
@@ -642,18 +783,28 @@
     const render = () => {
       const q = $('suche').value.toLowerCase();
       const f = $('statusFilter').value;
+      const kf = $('kategorieFilter').value;
+      const kat = m => (m.vorschau && m.vorschau.beitrag) || '';
+      const passtKategorie = m => !kf || (sonderKategorie(kf) ? sonderKategorie(kat(m)) === kf
+        : kf === 'Schüler' ? kat(m).toLowerCase().indexOf('sch') === 0 : !sonderKategorie(kat(m)) && kat(m).toLowerCase().indexOf('sch') !== 0);
       const treffer = mitgliederCache.filter(m =>
-        (f ? m.status === f : m.status !== 'Ausgetreten') &&
-        (!q || [m.name, m.ort, m.email, m.nr].join(' ').toLowerCase().indexOf(q) !== -1));
+        m.status !== 'Verstorben' && (f ? m.status === f : !ausgeschieden(m.status)) && passtKategorie(m) &&
+        (!q || [m.name, m.ort, m.email, m.nr, kat(m)].join(' ').toLowerCase().indexOf(q) !== -1));
       $('mListe').innerHTML = treffer.length ? treffer.map(m =>
-        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span>' +
-        '<div class="haupt"><strong>' + esc(m.name) + '</strong><div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span>' +
+        '<div class="haupt"><strong>' + esc(m.name) + '</strong>' +
+        (sonderKategorie(kat(m)) ? '<span class="chip apricot" title="kein Vereinsbeitrag, nur DMFV">' + esc(sonderKategorie(kat(m))) + '</span>' : '') + '<div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
-      document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => versuche(() => zeigeMitglied(el.dataset.nr))));
+      document.querySelectorAll('[data-nr]').forEach(el => {
+        el.addEventListener('click', () => { vorschauWeg(); navListe = treffer.map(m => String(m.nr)); versuche(() => zeigeMitglied(el.dataset.nr)); });
+        el.addEventListener('mouseenter', () => vorschauZeigen(el));
+        el.addEventListener('mouseleave', vorschauWeg);
+      });
     };
     const mListe = $('mListe');
     $('suche').addEventListener('input', render);
     $('statusFilter').addEventListener('change', render);
+    $('kategorieFilter').addEventListener('change', render);
     $('neuBestand').addEventListener('click', () => $('bestandForm').classList.toggle('hidden'));
     $('importOeffnen').addEventListener('click', () => $('importForm').classList.toggle('hidden'));
     const importZeigen = r => {
@@ -693,9 +844,26 @@
       }));
     }));
     $('abgleichAlle').addEventListener('click', () => versuche(async () => {
-      if (!confirm('Allen Mitgliedern ohne Abgleich jetzt ihren persönlichen Abgleich-Link per E-Mail schicken?')) return;
-      const r = await rufe('adminAbgleichLinksAnAlle', token);
-      meldung(r.gesendet + ' E-Mails verschickt.' + (r.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + r.ohneMail.join(', ') : ''), 'ok');
+      const box = $('abgleichBox');
+      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+      $('abgleichZusatz').value = await rufe('adminAbgleichZusatz', token);
+      box.classList.remove('hidden');
+      $('abgleichErg').innerHTML = '';
+    }));
+    $('abgleichVorschau').addEventListener('click', () => versuche(async () => {
+      const r = await rufe('adminAbgleichLinksAnAlle', token, $('abgleichZusatz').value, true);
+      const vor = t => '<pre style="white-space:pre-wrap;font-family:inherit;background:#f6f8fa;padding:10px;border-radius:6px">' + esc(t) + '</pre>';
+      $('abgleichErg').innerHTML = '<div class="neben" style="margin-top:8px"><b>' + r.mails + ' E-Mails an ' + r.personen + ' Mitglieder</b>' +
+        (r.ohneMail.length ? ' · ohne E-Mail-Adresse: ' + esc(r.ohneMail.join(', ')) : '') + '</div>' +
+        (r.beispiel ? '<div style="margin-top:8px"><b>Beispiel:</b>' + vor(r.beispiel) + '</div>' : '') +
+        (r.beispielGemeinsam ? '<div><b>Beispiel gemeinsame Adresse:</b>' + vor(r.beispielGemeinsam) + '</div>' : '') +
+        '<div class="zeile"><button class="b gruen" id="abgleichSenden"' + (r.mails ? '' : ' disabled') + '>Jetzt ' + r.mails + ' E-Mails senden</button></div>';
+      $('abgleichSenden').addEventListener('click', () => versuche(async () => {
+        if (!confirm('Jetzt ' + r.mails + ' E-Mails mit Abgleich-Links senden?')) return;
+        const s = await rufe('adminAbgleichLinksAnAlle', token, $('abgleichZusatz').value, false);
+        $('abgleichBox').classList.add('hidden');
+        meldung(s.gesendet + ' E-Mails verschickt' + (s.personen > s.gesendet ? ' (für ' + s.personen + ' Mitglieder, gemeinsame Adressen in einer Mail)' : '') + '.' + (s.ohneMail.length ? ' Ohne E-Mail-Adresse: ' + s.ohneMail.join(', ') : ''), 'ok');
+      }));
     }));
     $('bSpeichern').addEventListener('click', () => versuche(async () => {
       const r = await rufe('adminMitgliedAnlegen', token, {
@@ -721,19 +889,33 @@
     const r = vorab || await rufe('adminMitglied', token, nr, true);
     const w = r.werte;
     const name = [w.Vorname, w.Nachname].filter(Boolean).join(' ');
-    let html = '<button class="b grau zurueck" id="zurueck">← Zurück</button>';
+    const pos = navListe.indexOf(String(nr));
+    let html = '<div class="zeile" style="margin-bottom:14px"><button class="b grau" id="zurueck">← Zur Liste</button>';
+    if (pos !== -1 && navListe.length > 1) {
+      html += '<span style="flex:1"></span><button class="b grau" id="navVor"' + (pos === 0 ? ' disabled' : '') + '>◀ Voriges</button>' +
+        '<span class="neben">' + (pos + 1) + ' von ' + navListe.length + '</span>' +
+        '<button class="b grau" id="navNach"' + (pos === navListe.length - 1 ? ' disabled' : '') + '>Nächstes ▶</button>';
+    }
+    html += '</div>';
     html += '<h2>' + esc(name) + ' <span class="chip">' + esc(w['Mitglied-Nr.']) + '</span> <span class="chip ' +
-      (w.Status === 'Ausgetreten' ? 'rot' : w.Status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(w.Status) + '</span></h2>';
+      chipFarbe(w.Status) + '">' + esc(w.Status) + '</span>' +
+      (sonderKategorie(w.Beitragskategorie) ? '<span class="chip apricot" title="kein Vereinsbeitrag, nur DMFV">' + esc(sonderKategorie(w.Beitragskategorie)) + '</span>' : '') + '</h2>';
 
     /* Status */
     html += '<div class="zeile">';
     if (w.Status === 'Probezeit') html += '<button class="b gruen" data-status="vollmitglied">Vollmitglied machen</button>';
-    if (w.Status !== 'Ausgetreten') html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>';
-    if (w.Status === 'Ausgetreten' && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
+    if (w.Status === 'Mitglied') html += '<button class="b grau" data-status="probezeit">Auf Probezeit setzen</button>';
+    if (!ausgeschieden(w.Status)) html += '<button class="b rot" id="austrittAuf">Austritt eintragen</button>';
+    if (ausgeschieden(w.Status) && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
       html += '<button class="b" data-status="dmfvGekuendigt">Beim DMFV gekündigt</button>';
-    if (w.Status === 'Ausgetreten') html += '<button class="b grau" data-status="reaktivieren">Austritt zurücknehmen</button>';
+    if (ausgeschieden(w.Status)) html += '<button class="b grau" data-status="reaktivieren">' + (w.Status === 'Verstorben' ? 'Verstorben zurücknehmen' : 'Austritt zurücknehmen') + '</button>';
     html += '<button class="b grau" id="ausVorlage">Brief/Mail aus Vorlage</button>';
     html += '</div>';
+    if (!ausgeschieden(w.Status)) html += '<div class="austrittbox hidden" id="austrittBox"><b>Grund:</b>' +
+      '<label><input type="radio" name="agrund" value="austritt" checked> Austritt</label>' +
+      '<label><input type="radio" name="agrund" value="verstorben"> Verstorben</label>' +
+      '<label><span id="aDatumText">Austritt zum</span> <input type="date" id="aDatum" value="' + new Date().getFullYear() + '-12-31"></label>' +
+      '<button class="b rot" id="aOk">Eintragen</button><button class="b grau" id="aAbbr">Abbrechen</button></div>';
 
     /* Links */
     html += '<div class="box"><strong>Persönlicher Link</strong><div class="zeile" style="margin-top:8px">' +
@@ -753,32 +935,69 @@
       if (r.editierbar.indexOf(k) === -1) return '';
       benutzt.add(k);
       const datum = r.datumsfelder.indexOf(k) !== -1;
-      const ctl = k === 'Bemerkung'
+      const ctl = k === 'Fliegt nicht'
+        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>Nein</option><option value="Ja"' + (w[k] === 'Ja' ? ' selected' : '') + '>Ja – keine Meldungen zu eID, Kenntnisnachweis, Versicherung</option></select>'
+        : k === 'DMFV-Tarif'
+        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>–</option>' +
+          TARIFE.concat(w[k] && TARIFE.indexOf(w[k]) === -1 ? [w[k]] : []).map(o =>
+            '<option' + (o === w[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>'
+        : k === 'Beitragskategorie'
+        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>– bitte wählen –</option>' +
+          KATEGORIEN.concat(w[k] && KATEGORIEN.indexOf(w[k]) === -1 ? [w[k]] : []).map(o =>
+            '<option' + (o === w[k] ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>' +
+          (sonderKategorie(w[k]) ? '<div class="neben" style="font-size:12px">kein Vereinsbeitrag, nur DMFV</div>' : '')
+        : k === 'Bemerkung'
         ? '<textarea data-feld="' + esc(k) + '">' + esc(w[k]) + '</textarea>'
-        : '<input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '">';
+        : '<input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '"' +
+          (k === 'Familie mit Nr.' ? ' placeholder="Nr. der Hauptperson, z. B. 4" list="famSonderListe"' : '') + '>' +
+          (k === 'Familie mit Nr.' ? '<datalist id="famSonderListe"><option value="Hauptperson"><option value="Familie zahlt woanders"></datalist>' : '');
       return '<div style="grid-column:span ' + breite + '" title="' + esc(k) + '">' + (k === 'Bemerkung' ? '' : '<label>' + esc(kurz[k] || k) + '</label>') + ctl + '</div>';
     };
     const kachel = (stufe, titel, inhalt) => '<div class="k s' + stufe + '"><h3>' + esc(titel) + '</h3><div class="in">' + inhalt + '</div></div>';
     const person = kachel(1, 'Person & Kontakt',
-      feld('Vorname', 3) + feld('Nachname', 3) + feld('Straße', 5) + feld('Hausnummer', 1) + feld('PLZ', 2) + feld('Ort', 4) +
+      feld('Vorname', 2) + feld('Nachname', 2) + '<div style="grid-column:span 2" title="Mitgliedsnummer (nicht änderbar)"><label>Mitglieds-Nr.</label><div class="nurlesen">' + esc(w['Mitglied-Nr.']) + '</div></div>' + feld('Straße', 5) + feld('Hausnummer', 1) + feld('PLZ', 2) + feld('Ort', 4) +
       feld('Telefon', 3) + feld('Geburtsdatum', 3) + feld('E-Mail', 6) +
       '<div class="unter">Gesetzlicher Vertreter (nur bei Minderjährigen)</div>' +
       feld('Vertreter Name', 3) + feld('Vertreter Telefon', 3) + feld('Vertreter E-Mail', 6));
-    const mitgliedschaft = kachel(2, 'Mitgliedschaft', feld('Beitragskategorie', 2) + feld('Eintritt', 2) + feld('Probezeit bis', 2));
+    const mitgliedschaft = kachel(2, 'Mitgliedschaft', feld('Beitragskategorie', 3) + feld('Eintritt', 3) + feld('Probezeit bis', 3) + feld('Fliegt nicht', 3));
+    /* Familie (DMFV): Hauptperson bzw. weitere Familienmitglieder, anklickbar. */
+    const famLink = p => '<a href="#" data-famnr="' + esc(p.nr) + '">' + esc(p.name || p.nr) + '</a> <span class="neben">' + esc(p.nr) +
+      (p.tarif ? ' · ' + esc(p.tarif) : '') + '</span>';
+    const familieBox = () => {
+      const f = r.familie || {};
+      let t = '';
+      if (f.haupt) t += '<div>Gehört zur Familie von ' + famLink(f.haupt) + '</div>';
+      if (f.sonder === 'Hauptperson') t += '<div>Nur diese Person der Familie ist bei uns. Sie zahlt den DMFV-Familien-Grundbeitrag über uns (Tarif: normale Klasse, z. B. „Basis“).</div>';
+      if (f.sonder === 'Familie zahlt woanders') t += '<div>Nur diese Person der Familie ist bei uns. Den DMFV-Familien-Grundbeitrag zahlt die Familie woanders, hier nur der Zuschlag (Tarif: „Familie …“).</div>';
+      if (f.hauptFehlt) t += '<div>Nummer ' + esc(w['Familie mit Nr.']) + ' gibt es nicht.</div>';
+      if (f.mitglieder && f.mitglieder.length) t += '<div>Hauptperson der Familie. Dazu gehören: ' + f.mitglieder.map(famLink).join(', ') + '</div>';
+      if (!t) t = '<div class="neben">Nur bei DMFV-Familie: weitere Familienmitglieder tragen hier die Nummer der Hauptperson ein. Ist nur eine Person der Familie bei uns: „Hauptperson“ (zahlt den Familienbeitrag über uns) oder „Familie zahlt woanders“.</div>';
+      return '<div class="famBox" style="grid-column:span 6">' + t + '</div>';
+    };
     const verband = kachel(1, 'Verband & Versicherung',
-      feld('Dachverband', 2) + feld('DMFV-Tarif', 2) + feld('Über Verein versichert', 2) + feld('Verbands-Mitgliedsnr.', 3) + feld('eID', 3) +
-      feld('Versicherung gültig bis', 3) + feld('DMFV gekündigt am', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3));
+      feld('Dachverband', 2) + feld('DMFV-Tarif', 4) + feld('Über Verein versichert', 3) + feld('Verbands-Mitgliedsnr.', 3) + feld('eID', 3) +
+      feld('DMFV gekündigt am', 3) + feld('Versicherung gültig bis', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3) +
+      feld('Familie mit Nr.', 3) + familieBox());
     const bank = kachel(2, 'Bank / SEPA',
       feld('Kontoinhaber', 6) + feld('IBAN', 4) + feld('BIC', 2) + feld('Bank', 2) + feld('Mandatsreferenz', 2) + feld('Mandatsdatum', 2));
     const bemerkung = kachel(3, 'Bemerkung', feld('Bemerkung', 6));
+    const euro = x => Number(x || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const bt = r.beitrag || {};
+    const beitrag = kachel(2, 'Beitrag ' + (bt.jahr || ''), '<div style="grid-column:1/-1">' + (
+      bt.kein ? '<div class="neben">' + esc(bt.kein) + '</div>' :
+      bt.fehler ? '<div class="neben" style="color:var(--rot)">Nicht berechenbar: ' + esc(bt.fehler) + '</div>' :
+      '<table class="info beitrag">' + (bt.posten || []).map(p => '<tr><td>' + esc(p.text) + '</td><td style="text-align:right;white-space:nowrap">' + esc(euro(p.betrag)) + '</td></tr>').join('') +
+        '<tr><td><strong>Abbuchung ' + esc(bt.jahr) + '</strong></td><td style="text-align:right;white-space:nowrap"><strong>' + esc(euro(bt.betrag)) + '</strong></td></tr></table>' +
+        '<div class="neben" style="margin-top:4px;font-size:12px">' + esc([bt.hinweis, bt.mandat && 'Mandat ' + bt.mandat + (bt.iban4 ? ' · IBAN …' + bt.iban4 : ''), 'Wird nach dem Speichern neu berechnet.'].filter(Boolean).join(' · ')) + '</div>'
+    ) + '</div>');
     /* Falls später weitere Felder dazukommen: nicht verlieren, sondern hier zeigen */
     const rest = r.editierbar.filter(k => !benutzt.has(k));
     const weitere = rest.length ? kachel(3, 'Weitere Angaben', rest.map(k => feld(k, 3)).join('')) : '';
     const verlauf = kachel(3, 'Verlauf & Bestätigungen', '<div style="grid-column:1/-1"><table class="info">' +
       ['Austritt', 'Satzung bestätigt', 'Flugplatzordnung bestätigt', 'Datenschutz bestätigt', 'Letzter Abgleich', 'Geändert am', 'Geändert von']
-        .map(k => '<tr><td>' + esc(k) + '</td><td>' + esc(deDatum(w[k]) || '—') + '</td></tr>').join('') + '</table></div>');
+        .map(k => '<tr><td>' + esc(k === 'Austritt' && w.Status === 'Verstorben' ? 'Verstorben am' : k) + '</td><td>' + esc(deDatum(w[k]) || '—') + '</td></tr>').join('') + '</table></div>');
     html += '<h2>Daten</h2><div class="spalten">' +
-      '<div class="sp">' + person + mitgliedschaft + bemerkung + weitere + '</div>' +
+      '<div class="sp">' + person + mitgliedschaft + beitrag + bemerkung + weitere + '</div>' +
       '<div class="sp gr">' + verband + bank + verlauf + '</div></div>';
     html += '<div class="speicherzeile"><button class="b speichern" id="speichern">💾 Änderungen speichern</button>' +
       '<div class="speicherhinweis" id="speicherHinweis"></div></div>';
@@ -815,6 +1034,7 @@
       (prot.length ? '<div class="prot">' + prot.map(p => protZeile(p, false)).join('') + '</div>' : '<div class="leer">Noch keine Einträge.</div>') +
       '</div></details>';
 
+
     $('inhalt').innerHTML = html;
     const dateienBox = $('dateienKlapp');
     dateienHolen.then(d => { if (dateienBox.isConnected) dateienZeigen(d); }, () => {
@@ -831,6 +1051,16 @@
     };
     document.querySelectorAll('[data-feld]').forEach(el => { el.addEventListener('input', zeigeStand); el.addEventListener('change', zeigeStand); });
     $('zurueck').addEventListener('click', () => { if (verlassenOk()) zeigeTab(tab); });
+    document.querySelectorAll('[data-famnr]').forEach(a => a.addEventListener('click', ev => {
+      ev.preventDefault();
+      if (verlassenOk()) versuche(() => zeigeMitglied(a.dataset.famnr));
+    }));
+    const blaettern = schritt => {
+      const ziel = navListe[pos + schritt];
+      if (ziel && verlassenOk()) versuche(() => zeigeMitglied(ziel));
+    };
+    if ($('navVor')) $('navVor').addEventListener('click', () => blaettern(-1));
+    if ($('navNach')) $('navNach').addEventListener('click', () => blaettern(1));
     $('ausVorlage').addEventListener('click', () => {
       if (!verlassenOk()) return;
       tab = 'vorlagen';
@@ -839,11 +1069,42 @@
       versuche(() => zeigeVorlagen([nr]));
     });
 
+    if ($('austrittAuf')) {
+      const heuteIso = new Date().toISOString().slice(0, 10), jahresende = new Date().getFullYear() + '-12-31';
+      $('austrittAuf').addEventListener('click', () => $('austrittBox').classList.toggle('hidden'));
+      $('aAbbr').addEventListener('click', () => $('austrittBox').classList.add('hidden'));
+      document.querySelectorAll('[name="agrund"]').forEach(r => r.addEventListener('change', () => {
+        const tot = r.value === 'verstorben' && r.checked;
+        $('aDatumText').textContent = tot ? 'Sterbedatum' : 'Austritt zum';
+        $('aDatum').value = tot ? heuteIso : jahresende;
+        $('aOk').textContent = tot ? 'Als verstorben eintragen' : 'Eintragen';
+      }));
+      $('aOk').addEventListener('click', () => versuche(async () => {
+        if (!verlassenOk()) return;
+        const a = document.querySelector('[name="agrund"]:checked').value;
+        const datum = $('aDatum').value;
+        if (!datum) { meldung('Bitte ein Datum eingeben.', 'fehler'); return; }
+        if (a === 'verstorben' && !confirm(name + ' wirklich als verstorben eintragen?')) return;
+        await rufe('adminStatus', token, nr, a, datum);
+        await zeigeMitglied(nr);
+        meldung('Gespeichert.', 'ok');
+      }));
+    }
+
     document.querySelectorAll('[data-status]').forEach(b => b.addEventListener('click', () => versuche(async () => {
       if (!verlassenOk()) return;
       const a = b.dataset.status;
       let datum = '';
-      if (a === 'austritt' || a === 'dmfvGekuendigt') {
+      if (a === 'probezeit') {
+        const ein = /^(\d{4})-(\d{2})-(\d{2})$/.exec(w.Eintritt || '');
+        const vorschlag = ein ? (Number(ein[1]) + 1) + '-' + ein[2] + '-' + ein[3] : '';
+        datum = prompt('Probezeit bis (JJJJ-MM-TT):', vorschlag);
+        if (datum === null) return;
+      } else if (a === 'verstorben') {
+        if (!confirm(name + ' wirklich als verstorben eintragen?')) return;
+        datum = prompt('Sterbedatum (JJJJ-MM-TT):', new Date().toISOString().slice(0, 10));
+        if (datum === null) return;
+      } else if (a === 'austritt' || a === 'dmfvGekuendigt') {
         const vorschlag = a === 'austritt' ? new Date().getFullYear() + '-12-31' : new Date().toISOString().slice(0, 10);
         datum = prompt(a === 'austritt' ? 'Austrittsdatum (JJJJ-MM-TT):' : 'Gekündigt am (JJJJ-MM-TT):', vorschlag);
         if (datum === null) return;
@@ -936,10 +1197,11 @@
   async function zeigeVorlagen(vorauswahl, opts) {
     opts = opts || {};
     const jhvModus = !!opts.jhv;
-    const passend = x => jhvModus ? /jahreshauptversammlung/i.test(x.name) && !/^protokoll/i.test(x.name) : !/jahreshauptversammlung/i.test(x.name);
+    const passend = x => jhvModus ? /jahreshauptversammlung/i.test(x.name) && !/^protokoll/i.test(x.name) : !/jahreshauptversammlung|vorstandssitzung/i.test(x.name);
     const holeVorlagen = async () => { const x = await rufe('adminVorlagen', token); x.vorlagen = x.vorlagen.filter(passend); return x; };
     let [v, alle] = await Promise.all([holeVorlagen(), rufe('adminMitglieder', token)]);
-    const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.status !== 'Ausgetreten').map(m => m.nr) : []));
+    alle = alle.filter(m => m.status !== 'Verstorben');   /* Verstorbene bekommen keine Briefe/Mails */
+    const gewaehlt = new Set(vorauswahl || (jhvModus ? alle.filter(m => m.imVerein).map(m => m.nr) : []));
     const extraWerte = Object.assign({}, opts.extra || {});
     let letztesFeld = null;
     const freie = [];
@@ -955,6 +1217,7 @@
       '<div class="zeile"><input id="eSuche" placeholder="Suchen: Name, Ort …" style="flex:1;min-width:180px">' +
       '<button class="b grau" data-auswahl="aktuell">Alle aktuellen</button>' +
       '<button class="b grau" data-auswahl="Probezeit">Nur Probezeit</button>' +
+      '<button class="b grau" data-auswahl="dmfv" title="Aktuelle Mitglieder, die über den Verein beim DMFV sind">Nur DMFV über den Verein</button>' +
       '<button class="b grau" data-auswahl="Ausgetreten">Ausgetretene</button>' +
       '<button class="b grau" data-auswahl="keine">Keine</button></div>' +
       '<div id="eListe" class="empf"></div><div class="neben" id="eAnzahl" style="margin-top:6px"></div>' +
@@ -1004,7 +1267,7 @@
       $('eListe').innerHTML = treffer.length ? treffer.map(m =>
         '<label><input type="checkbox" class="eWahl" value="' + esc(m.nr) + '"' + (gewaehlt.has(m.nr) ? ' checked' : '') + '>' +
         '<span style="flex:1">' + esc(m.name) + ' <span class="neben">' + esc([m.ort, m.email || 'keine E-Mail'].filter(Boolean).join(' · ')) + '</span></span>' +
-        '<span class="chip ' + (m.status === 'Ausgetreten' ? 'rot' : m.status === 'Probezeit' ? 'gelb' : 'gruen') + '">' + esc(m.status) + '</span></label>').join('')
+        '<span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span></label>').join('')
         : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('.eWahl').forEach(c => c.addEventListener('change', () => {
         if (c.checked) gewaehlt.add(c.value); else gewaehlt.delete(c.value);
@@ -1052,7 +1315,9 @@
       const a = b.dataset.auswahl;
       gewaehlt.clear();
       alle.forEach(m => {
-        if ((a === 'aktuell' && m.status !== 'Ausgetreten') || m.status === a) gewaehlt.add(m.nr);
+        if ((a === 'aktuell' && m.imVerein) || m.status === a) gewaehlt.add(m.nr);
+        /* DMFV über den Verein: nur aktuelle Mitglieder (keine Ausgetretenen/Verstorbenen) */
+        else if (a === 'dmfv' && m.imVerein && m.vorschau && m.vorschau.dachverband === 'DMFV' && m.vorschau.ueberVerein === 'Ja') gewaehlt.add(m.nr);
       });
       renderEmpf();
     }));
@@ -1209,7 +1474,9 @@
       const logo = document.querySelector('header img');
       const logoHtml = logo && logo.src ? '<img class="logo" src="' + esc(logo.src) + '" alt="">' : '';
       $('druck').innerHTML = r.briefe.map(b =>
-        '<div class="brief' + (ohne ? ' ohne' : '') + '"><div class="kopf">' + logoHtml +
+        '<div class="brief' + (ohne ? ' ohne' : '') + '">' +
+        (ohne ? '' : '<div class="marke m1"></div><div class="marke loch m2"></div><div class="marke m3"></div>') +
+        '<div class="kopf">' + logoHtml +
         (ohne ? '' : '<div class="absender">' + esc(r.absender) + '</div>' +
         '<div class="anschrift">' + b.anschrift.map(esc).join('<br>') + '</div>') +
         (mitte && ohne ? '' : '<div class="datum">' + esc(r.ort ? r.ort + ', ' : '') + esc(r.heute) + '</div>') + '</div>' +
@@ -1736,6 +2003,345 @@
         meldung('Vorlage „' + x.name + '“ gespeichert.', 'ok');
       }));
     }
+  }
+
+  /* ---------- Vorstand: Sitzungen und Beschlussbuch ---------- */
+  // Satzung § 11: Ausschuss beschlussfähig ab 3 Anwesenden, Mehrheit entscheidet,
+  // bei Stimmengleichheit die Stimme des Vorsitzenden.
+  const ERGEBNISSE = ['', 'einstimmig angenommen', 'angenommen', 'abgelehnt', 'angenommen (Stimme des Vorsitzenden)', 'abgelehnt (Stimme des Vorsitzenden)', 'zurückgestellt'];
+  const namenZeilen = t => String(t || '').split('\n').map(z => z.trim()).filter(Boolean);
+  function autoErgebnis(ja, nein, enth) {
+    const j = Number(ja) || 0, n = Number(nein) || 0, e = Number(enth) || 0;
+    if (!j && !n && !e) return '';
+    if (j > n) return n === 0 && e === 0 ? 'einstimmig angenommen' : 'angenommen';
+    if (n > j) return 'abgelehnt';
+    return '';  // Gleichstand: Stimme des Vorsitzenden, bitte auswählen
+  }
+  function abstimmungText(b) {
+    return [b.ja !== '' ? b.ja + ' Ja' : '', b.nein !== '' ? b.nein + ' Nein' : '', b.enth !== '' ? b.enth + ' Enthaltung' : ''].filter(Boolean).join(', ');
+  }
+  function vAblageAnbieten(nr, was, html, nachher) {
+    const box = $('vAblage');
+    if (!box) return;
+    box.innerHTML = '<div class="box" style="background:#f3f8ff;margin-bottom:12px">' + esc(was) + ' gedruckt. Ist das die endgültige Fassung? ' +
+      '<button class="b gruen" id="vAblegen">Fertig: in Drive ablegen (Vorstand)</button> ' +
+      '<button class="b grau" id="vAblageNein">Nein</button></div>';
+    $('vAblageNein').addEventListener('click', () => { box.innerHTML = ''; });
+    $('vAblegen').addEventListener('click', () => versuche(async () => {
+      const css = Array.from(document.querySelectorAll('style')).map(x => x.textContent).join('\n');
+      const x = await rufe('adminVorstandPdfAblegen', token, nr, html, css);
+      box.innerHTML = '';
+      if (nachher) nachher(x);
+      meldung('„' + x.name + '“ im Ordner Vorstand abgelegt' + (x.ersetzt ? ' (frühere Fassung ersetzt).' : '.'), 'ok');
+    }));
+  }
+  function vUmschalter(aktiv) {
+    return '<div class="zeile"><button class="jahr' + (aktiv === 'sitzungen' ? ' aktiv' : '') + '" id="vzSitzungen">Sitzungen &amp; Protokolle</button>' +
+      '<button class="jahr' + (aktiv === 'buch' ? ' aktiv' : '') + '" id="vzBuch">Beschlussbuch</button></div>';
+  }
+  function vUmschalterAn() {
+    $('vzSitzungen').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand()); });
+    $('vzBuch').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeBeschlussbuch()); });
+  }
+
+  async function zeigeVorstand(nr, opts) {
+    opts = opts || {};
+    const d = await rufe('adminVorstand', token, nr || '');
+    const s = d.sitzung;
+    const umlauf = () => feld('art').value === 'Umlaufbeschluss';
+    const vorlage = d.vorlagen.find(x => /^protokoll/i.test(x.name)) || d.vorlagen[0];
+
+    let html = vUmschalter('sitzungen');
+    const liste = d.sitzungen.slice();
+    html += '<div class="zeile jahre">' + (s.neu ? '<button class="jahr aktiv">' + (s.art === 'Umlaufbeschluss' ? 'Neuer Umlaufbeschluss' : 'Neue Sitzung') + '<span>noch nicht gespeichert</span></button>' : '') +
+      liste.slice(0, 10).map(x => '<button class="jahr' + (x.nr === s.nr ? ' aktiv' : '') + '" data-sitzung="' + esc(x.nr) + '">' +
+        esc(deDatum(x.datum)) + '<span>' + esc(x.art === 'Umlaufbeschluss' ? 'Umlauf' : 'Sitzung') + ' · ' + esc(x.nr) + '</span></button>').join('') +
+      (liste.length > 10 ? '<select id="vAeltere"><option value="">Ältere …</option>' + liste.slice(10).map(x => '<option value="' + esc(x.nr) + '">' + esc(deDatum(x.datum) + ' · ' + x.nr) + '</option>').join('') + '</select>' : '') +
+      '<button class="b grau" id="vNeu">+ Neue Sitzung</button><button class="b grau" id="vNeuUmlauf">+ Umlaufbeschluss</button></div><div id="vAblage"></div>';
+
+    const sitzung = '<div class="k s1"><h3>' + (s.neu ? 'Neue Sitzung' : 'Sitzung ' + esc(s.nr)) + '</h3><div class="in">' +
+      '<div style="grid-column:span 6"><label>Art</label><select data-v="art" style="width:100%">' + d.arten.map(a => '<option' + (a === s.art ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>' +
+      '<div style="grid-column:span 3"><label>Datum</label><input type="date" data-v="datum" value="' + esc(s.datum) + '"></div>' +
+      '<div style="grid-column:span 3" class="nurSitzung"><label>Uhrzeit</label><input data-v="uhrzeit" placeholder="19:00" value="' + esc(s.uhrzeit) + '"></div>' +
+      '<div style="grid-column:span 6" class="nurSitzung"><label>Ort</label><input data-v="ort" placeholder="z. B. Vereinsheim, Gasthaus …, online" value="' + esc(s.ort) + '"></div>' +
+      '<div style="grid-column:span 3"><label>Sitzungsleitung</label><input data-v="leitung" value="' + esc(s.leitung) + '"></div>' +
+      '<div style="grid-column:span 3"><label>Protokollführung</label><input data-v="schriftfuehrer" value="' + esc(s.schriftfuehrer) + '"></div>' +
+      '<div style="grid-column:span 3"><label id="vTnLabel">Anwesend (ein Name pro Zeile)</label><textarea data-v="teilnehmer" style="min-height:110px" placeholder="Max Muster (1. Vorstand)">' + esc(s.teilnehmer) + '</textarea></div>' +
+      '<div style="grid-column:span 3"><label>Entschuldigt</label><textarea data-v="entschuldigt" style="min-height:110px">' + esc(s.entschuldigt) + '</textarea></div>' +
+      '<div style="grid-column:span 6" class="nurSitzung"><label>Gäste (optional)</label><input data-v="gaeste" value="' + esc(s.gaeste) + '"></div>' +
+      '<div id="vQuorum" style="grid-column:1/-1"></div></div></div>';
+    const to = '<div class="k s2 nurSitzung"><h3>Tagesordnung (TOPs)</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<textarea data-v="tagesordnung" style="min-height:170px">' + esc(s.tagesordnung) + '</textarea>' +
+      '<div class="neben" style="margin-top:4px">Eine Zeile pro TOP, z. B. „3. Kasse“. Beschlüsse mit derselben TOP-Nummer stehen im Protokoll unter diesem Punkt.</div></div></div></div>';
+    const beschl = '<div class="k s1"><h3>Beschlüsse</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div id="vBesListe"></div>' +
+      '<div class="zeile" style="margin:8px 0 0"><button class="b" id="vBesNeu">+ Beschluss</button>' +
+      '<span class="neben">Nummer (z. B. ' + new Date().getFullYear() + '-01) wird beim Speichern fortlaufend vergeben.</span></div></div></div></div>';
+    const dok = '<div class="k s3"><h3>Dokumente</h3><div class="in"><div style="grid-column:1/-1">' +
+      (s.neu ? '<div class="neben">Erst speichern, dann können Dateien (z. B. unterschriebenes Protokoll, Angebote) hochgeladen werden.</div>' :
+        '<div class="neben" style="margin-bottom:6px">z. B. unterschriebenes Protokoll, Angebote, Mails zum Umlaufbeschluss. Liegt in Drive unter Vorstand/' + esc(s.nr.slice(2, 6)) + '.</div>' +
+        '<div class="zeile" style="margin-bottom:6px"><input id="vDokName" placeholder="Bezeichnung" style="flex:1;min-width:140px">' +
+        '<input id="vDokDatei" type="file" accept="image/*,.pdf" style="max-width:100%"><button class="b" id="vDokHoch">Hochladen</button></div>' +
+        '<div id="vDokListe" class="neben">Wird geladen …</div>') + '</div></div></div>';
+    const prot = '<div class="k s3" style="margin-top:14px"><h3>Protokoll</h3><div class="in"><div style="grid-column:1/-1">' +
+      '<div class="zeile" style="margin-bottom:6px"><button class="b grau" id="vProtVorlage">Entwurf aus Vorlage einsetzen</button>' +
+      '<button class="b grau" id="vProtDruck">Protokoll drucken / als PDF</button></div>' +
+      '<textarea data-v="protokoll" style="min-height:340px;font-family:Arial,Helvetica,sans-serif;line-height:1.45">' + esc(s.protokoll) + '</textarea></div></div></div>';
+
+    html += '<div class="spalten"><div class="sp">' + sitzung + to + '</div><div class="sp gr">' + beschl + dok + '</div></div>' + prot;
+    html += '<div class="speicherzeile"><button class="b speichern" id="vSpeichern">💾 Speichern</button>' +
+      '<div class="speicherhinweis" id="vHinweis">' + (s.neu ? 'Noch nicht gespeichert.' : (s.geaendert ? 'Zuletzt gespeichert: ' + esc(s.geaendert) : '')) + '</div></div>';
+    html += '<details class="klapp"><summary>Vorlage fürs Protokoll bearbeiten</summary><div class="klapp-in">' +
+      '<label style="margin-top:6px">Überschrift</label><input id="vvBetreff" style="width:100%;margin-bottom:8px" value="' + esc(vorlage ? vorlage.betreff : '') + '">' +
+      '<label>Text</label><textarea id="vvText" style="min-height:220px">' + esc(vorlage ? vorlage.text : '') + '</textarea>' +
+      '<div class="zeile" style="margin-top:6px"><button class="b grau" id="vvSpeichern">Vorlage speichern</button></div>' +
+      '<div class="neben">Platzhalter: {Art}, {Datum der Sitzung}, {Uhrzeit}, {Ort der Sitzung}, {Sitzungsleitung}, {Protokollführung}, {Anwesend}, {Entschuldigt}, {Gäste}, ' +
+      '{Beschlussfähigkeit}, {Tagesordnung}, {Protokoll-Abschnitte}, {Beschlüsse}, {Vereinsname}.</div></div></details>';
+    $('inhalt').innerHTML = html;
+    vUmschalterAn();
+
+    /* Beschlüsse als kleine Formulare */
+    const feld = k => document.querySelector('[data-v="' + k + '"]');
+    const besHtml = b => '<div class="bes" data-nr="' + esc(b.nr || '') + '">' +
+      '<div class="bes-kopf"><span class="chip">' + (b.nr ? 'Beschluss ' + esc(b.nr) : 'neu') + '</span>' +
+      '<label class="inl">TOP <input class="bTop" value="' + esc(b.top || '') + '" style="width:48px"></label>' +
+      '<input class="bThema" placeholder="Thema, z. B. Rasenmäher" value="' + esc(b.thema || '') + '" style="flex:1;min-width:120px">' +
+      '<button class="b rot bWeg" title="Beschluss entfernen">✕</button></div>' +
+      '<textarea class="bText" placeholder="Wortlaut: Der Vorstand beschließt, …" style="min-height:60px">' + esc(b.text || '') + '</textarea>' +
+      '<div class="bes-zeile"><label class="inl">Ja <input class="bJa" inputmode="numeric" value="' + esc(b.ja || '') + '"></label>' +
+      '<label class="inl">Nein <input class="bNein" inputmode="numeric" value="' + esc(b.nein || '') + '"></label>' +
+      '<label class="inl">Enth. <input class="bEnth" inputmode="numeric" value="' + esc(b.enth || '') + '"></label>' +
+      '<select class="bErg"' + (b.ergebnis ? '' : ' data-auto="1"') + '>' + ERGEBNISSE.concat(ERGEBNISSE.indexOf(b.ergebnis) === -1 ? [b.ergebnis] : []).map(e =>
+        '<option value="' + esc(e) + '"' + (e === (b.ergebnis || '') ? ' selected' : '') + '>' + esc(e || 'Ergebnis …') + '</option>').join('') + '</select></div>' +
+      '<div class="bes-zeile"><label class="inl">Zuständig <input class="bWer" value="' + esc(b.zustaendig || '') + '" style="width:130px"></label>' +
+      '<label class="inl">bis <input class="bBis" type="date" value="' + esc(b.bis || '') + '"></label>' +
+      '<label class="inl"><input type="checkbox" class="bErl"' + (b.erledigt ? ' checked' : '') + '> erledigt</label></div>' +
+      '<div class="neben bHinweis"></div></div>';
+    $('vBesListe').innerHTML = d.beschluesse.length ? d.beschluesse.map(besHtml).join('') : '';
+    const besStand = () => Array.from(document.querySelectorAll('#vBesListe .bes')).map(el => ({
+      nr: el.dataset.nr, top: el.querySelector('.bTop').value.trim(), thema: el.querySelector('.bThema').value.trim(),
+      text: el.querySelector('.bText').value.trim(), ja: el.querySelector('.bJa').value.trim(), nein: el.querySelector('.bNein').value.trim(),
+      enth: el.querySelector('.bEnth').value.trim(), ergebnis: el.querySelector('.bErg').value, zustaendig: el.querySelector('.bWer').value.trim(),
+      bis: el.querySelector('.bBis').value, erledigt: el.querySelector('.bErl').checked
+    }));
+    const stand = () => ({
+      art: feld('art').value, datum: feld('datum').value, uhrzeit: feld('uhrzeit').value.trim(), ort: feld('ort').value.trim(),
+      leitung: feld('leitung').value.trim(), schriftfuehrer: feld('schriftfuehrer').value.trim(),
+      teilnehmer: feld('teilnehmer').value.trim(), entschuldigt: feld('entschuldigt').value.trim(), gaeste: feld('gaeste').value.trim(),
+      tagesordnung: feld('tagesordnung').value.trim(), protokoll: feld('protokoll').value, beschluesse: besStand()
+    });
+    const alt = JSON.stringify(stand());
+    const besAn = el => {
+      const erg = el.querySelector('.bErg');
+      const votes = () => {
+        const ja = el.querySelector('.bJa').value, nein = el.querySelector('.bNein').value, enth = el.querySelector('.bEnth').value;
+        if (erg.dataset.auto) erg.value = autoErgebnis(ja, nein, enth);
+        const gleich = (Number(ja) || 0) > 0 && Number(ja) === Number(nein);
+        el.querySelector('.bHinweis').textContent = gleich && !/vorsitz/i.test(erg.value) ? 'Stimmengleichheit: Die Stimme des Vorsitzenden entscheidet (§ 11). Bitte Ergebnis wählen.' : '';
+      };
+      ['.bJa', '.bNein', '.bEnth'].forEach(c => el.querySelector(c).addEventListener('input', votes));
+      erg.addEventListener('change', () => { if (erg.value) delete erg.dataset.auto; else erg.dataset.auto = '1'; votes(); });
+      el.querySelector('.bWeg').addEventListener('click', () => {
+        if ((el.querySelector('.bText').value.trim() || el.dataset.nr) && !confirm('Beschluss ' + (el.dataset.nr || '') + ' entfernen? (Wird beim Speichern gelöscht.)')) return;
+        el.remove(); aktualisieren();
+      });
+      el.querySelectorAll('input, textarea, select').forEach(x => { x.addEventListener('input', aktualisieren); x.addEventListener('change', aktualisieren); });
+      votes();
+    };
+    const aktualisieren = () => {
+      const st = stand();
+      ungespeichert = JSON.stringify(st) !== alt;
+      $('vSpeichern').classList.toggle('offen', ungespeichert);
+      if (ungespeichert) { $('vHinweis').className = 'speicherhinweis offen'; $('vHinweis').textContent = 'Änderungen noch nicht gespeichert'; }
+      const u = umlauf();
+      document.querySelectorAll('.nurSitzung').forEach(x => { x.style.display = u ? 'none' : ''; });
+      $('vTnLabel').textContent = u ? 'Beteiligt / zugestimmt (ein Name pro Zeile)' : 'Anwesend (ein Name pro Zeile)';
+      const n = namenZeilen(st.teilnehmer).length;
+      $('vQuorum').innerHTML = u
+        ? '<div class="neben">Umlaufbeschluss (per Mail oder Messenger): Die Satzung regelt das nicht. Nach § 32 Abs. 2 BGB gilt er nur, wenn <b>alle</b> Ausschussmitglieder in Textform zustimmen. Mails/Nachrichten am besten unter Dokumente ablegen.</div>'
+        : (n ? '<span class="chip ' + (n >= 3 ? 'gruen' : 'rot') + '">' + n + ' anwesend – ' + (n >= 3 ? 'beschlussfähig' : 'nicht beschlussfähig (ab 3, § 11)') + '</span>'
+          : '<div class="neben">Beschlussfähig ab 3 anwesenden Ausschussmitgliedern (§ 11).</div>');
+    };
+    document.querySelectorAll('#vBesListe .bes').forEach(besAn);
+    document.querySelectorAll('[data-v]').forEach(el => { el.addEventListener('input', aktualisieren); el.addEventListener('change', aktualisieren); });
+    $('vBesNeu').addEventListener('click', () => {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = besHtml({});
+      const el = tmp.firstChild;
+      $('vBesListe').appendChild(el);
+      besAn(el); aktualisieren();
+      el.querySelector('.bThema').focus();
+    });
+    aktualisieren();
+
+    /* Werte für Vorlage und Druck */
+    const werte = bes => {
+      const st = stand();
+      const u = st.art === 'Umlaufbeschluss';
+      const n = namenZeilen(st.teilnehmer).length;
+      const besBlock = b => [
+        'Beschluss ' + (b.nr || '(Nr. folgt)') + (b.thema ? ': ' + b.thema : ''),
+        b.text,
+        (b.ja || b.nein || b.enth || b.ergebnis) ? '| Ja | Nein | Enthaltung | Ergebnis\n| ' + (b.ja || '–') + ' | ' + (b.nein || '–') + ' | ' + (b.enth || '–') + ' | ' + (b.ergebnis || '') : '',
+        (b.zustaendig || b.bis) ? 'Zuständig: ' + (b.zustaendig || '–') + (b.bis ? ', erledigen bis ' + deDatum(b.bis) : '') : ''
+      ].filter(Boolean).join('\n');
+      const tops = namenZeilen(st.tagesordnung);
+      const genutzt = new Set();
+      const abschnitte = u ? [] : tops.map(t => {
+        const nr = (t.match(/^(\d+)\./) || [])[1] || '';
+        const zu = bes.filter(b => nr && String(b.top).replace(/\.$/, '') === nr);
+        zu.forEach(b => genutzt.add(b));
+        const text = [];
+        if (/begrüßung/i.test(t)) text.push('Die Sitzungsleitung begrüßt die Anwesenden. Es sind ' + n + ' Ausschussmitglieder anwesend, ' + (n >= 3 ? 'der Ausschuss ist beschlussfähig.' : 'der Ausschuss ist NICHT beschlussfähig.'));
+        zu.forEach(b => text.push(besBlock(b)));
+        if (!text.length) text.push('');
+        return t + '\n' + text.join('\n\n');
+      });
+      const rest = bes.filter(b => !genutzt.has(b));
+      if (rest.length) abschnitte.push((u ? 'Beschlussfassung im Umlaufverfahren (per E-Mail / Messenger):' : 'Weitere Beschlüsse:') + '\n\n' + rest.map(besBlock).join('\n\n'));
+      return {
+        'Art': st.art, 'Datum der Sitzung': deDatum(st.datum) || '__.__.____', 'Uhrzeit': st.uhrzeit || '__:__',
+        'Ort der Sitzung': u ? 'Umlaufverfahren (E-Mail / Messenger)' : (st.ort || '________________'),
+        'Sitzungsleitung': st.leitung || '________________', 'Protokollführung': st.schriftfuehrer || '________________',
+        'Anwesend': namenZeilen(st.teilnehmer).join(', ') || '________________', 'Entschuldigt': namenZeilen(st.entschuldigt).join(', ') || '–',
+        'Gäste': st.gaeste || 'keine',
+        'Beschlussfähigkeit': u ? 'Umlaufbeschluss: alle Ausschussmitglieder haben in Textform zugestimmt.' : 'Es sind ' + n + ' Ausschussmitglieder anwesend, der Ausschuss ist ' + (n >= 3 ? 'beschlussfähig' : 'NICHT beschlussfähig') + ' (§ 11).',
+        'Tagesordnung': st.tagesordnung, 'Protokoll-Abschnitte': abschnitte.join('\n\n'), 'Beschlüsse': bes.map(besBlock).join('\n\n'),
+        'Vereinsname': d.vereinsname
+      };
+    };
+
+    /* Navigation */
+    document.querySelectorAll('[data-sitzung]').forEach(b => b.addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand(b.dataset.sitzung)); }));
+    if ($('vAeltere')) $('vAeltere').addEventListener('change', e => { if (e.target.value && verlassenOk()) versuche(() => zeigeVorstand(e.target.value)); });
+    $('vNeu').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand('neu')); });
+    $('vNeuUmlauf').addEventListener('click', () => { if (verlassenOk()) versuche(() => zeigeVorstand('neu-umlauf')); });
+
+    /* Speichern (Beschlüsse bekommen dabei ihre Nummer) */
+    const speichern = async (nachher) => {
+      const st = stand();
+      if (!st.datum) throw new Error('Bitte ein Datum eintragen.');
+      const r = await rufe('adminVorstandSpeichern', token, s.nr, st, st.beschluesse);
+      ungespeichert = false;
+      const y = window.scrollY;
+      await zeigeVorstand(r.nr, nachher || {});
+      window.scrollTo(0, y);
+      $('vHinweis').className = 'speicherhinweis ok';
+      $('vHinweis').textContent = '✓ Gespeichert um ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    };
+    $('vSpeichern').addEventListener('click', () => versuche(() => speichern()));
+
+    /* Protokoll-Entwurf: vorher speichern, damit alle Beschlüsse eine Nummer haben */
+    const entwurf = () => {
+      if (!vorlage) { meldung('Vorlage „Protokoll Vorstandssitzung“ fehlt (Blatt Vorlagen).', 'fehler'); return; }
+      feld('protokoll').value = fuelle(vorlage.text, werte(besStand()));
+      aktualisieren();
+      feld('protokoll').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    $('vProtVorlage').addEventListener('click', () => versuche(async () => {
+      if (feld('protokoll').value.trim() && !confirm('Das Protokoll enthält schon Text. Durch den Entwurf ersetzen?')) return;
+      if (ungespeichert || s.neu || besStand().some(b => !b.nr)) { feld('protokoll').value = ''; await speichern({ entwurf: true }); return; }
+      entwurf();
+    }));
+    if (opts.entwurf) entwurf();
+
+    $('vProtDruck').addEventListener('click', () => versuche(async () => {
+      if (!feld('protokoll').value.trim()) { meldung('Das Protokoll ist noch leer. Zuerst „Entwurf aus Vorlage einsetzen“.', 'fehler'); return; }
+      if (ungespeichert || s.neu) { meldung('Bitte zuerst speichern.', 'fehler'); return; }
+      const titel = fuelle(vorlage ? vorlage.betreff : 'Protokoll der {Art} vom {Datum der Sitzung}', werte(besStand()));
+      const h = '<div class="brief ohne"><div class="kopf">' + logoHtml() + '</div>' +
+        '<div class="betreff">' + esc(titel) + '</div>' + druckText(feld('protokoll').value, 'protokoll') + '</div>';
+      await drucken(h);
+      vAblageAnbieten(s.nr, 'Protokoll ' + s.nr, h, x => { if (x.dateien) dokListe(x); });
+    }));
+
+    /* Dokumente */
+    const dokListe = x => {
+      if (!$('vDokListe')) return;
+      $('vDokListe').innerHTML = (x.dateien.length ? x.dateien.map(f =>
+        '<div><a href="' + esc(sicherUrl(f.url)) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a> <span class="neben">' + esc(f.am) + '</span></div>').join('')
+        : 'Noch keine Dateien.') +
+        (x.ordner ? '<div style="margin-top:6px"><a href="' + esc(sicherUrl(x.ordner)) + '" target="_blank" rel="noopener">Ordner in Drive öffnen</a></div>' : '');
+    };
+    if (!s.neu) {
+      serverRuf('adminVorstandDateien', [token, s.nr]).then(dokListe, () => { if ($('vDokListe')) $('vDokListe').textContent = 'Dateien konnten nicht geladen werden.'; });
+      $('vDokHoch').addEventListener('click', () => versuche(async () => {
+        const f = $('vDokDatei').files[0];
+        if (!f) { meldung('Bitte eine Datei auswählen.', 'fehler'); return; }
+        dokListe(await rufe('adminVorstandHochladen', token, s.nr, await datei64(f), $('vDokName').value));
+        $('vDokDatei').value = ''; $('vDokName').value = '';
+        meldung('Datei gespeichert.', 'ok');
+      }));
+    }
+
+    /* Vorlage bearbeiten */
+    $('vvSpeichern').addEventListener('click', () => versuche(async () => {
+      const name = vorlage ? vorlage.name : 'Protokoll Vorstandssitzung';
+      await rufe('adminVorlageSpeichern', token, name, $('vvBetreff').value, $('vvText').value, vorlage ? vorlage.hinweis : '');
+      if (vorlage) { vorlage.betreff = $('vvBetreff').value; vorlage.text = $('vvText').value; }
+      meldung('Vorlage „' + name + '“ gespeichert.', 'ok');
+    }));
+  }
+
+  /* Beschlussbuch: alle Beschlüsse mit fortlaufender Nummer */
+  async function zeigeBeschlussbuch() {
+    const d = await rufe('adminBeschluesse', token);
+    const alle = d.beschluesse;
+    const jahre = Array.from(new Set(alle.map(b => b.nr.slice(0, 4)))).sort().reverse();
+    const heute = heuteIso();
+    let html = vUmschalter('buch') + '<div id="vAblage"></div>';
+    html += '<div class="zeile"><select id="bbJahr"><option value="alle">Alle Jahre</option>' + jahre.map((j, i) => '<option value="' + esc(j) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(j) + '</option>').join('') + '</select>' +
+      '<input id="bbSuche" placeholder="Suchen, z. B. Rasenmäher" style="flex:1;min-width:160px">' +
+      '<label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text);font-size:14px"><input type="checkbox" id="bbOffen" style="width:auto"> nur offene Aufgaben</label>' +
+      '<button class="b grau" id="bbDruck">Beschlussbuch drucken / als PDF</button></div>';
+    html += '<div id="bbListe"></div>';
+    $('inhalt').innerHTML = html;
+    vUmschalterAn();
+
+    const gefiltert = () => {
+      const j = $('bbJahr').value, q = $('bbSuche').value.trim().toLowerCase(), offen = $('bbOffen').checked;
+      return alle.filter(b => (j === 'alle' || b.nr.indexOf(j) === 0) &&
+        (!q || (b.nr + ' ' + b.thema + ' ' + b.text + ' ' + b.zustaendig + ' ' + b.ergebnis).toLowerCase().indexOf(q) !== -1) &&
+        (!offen || ((b.zustaendig || b.bis) && !b.erledigt && !/abgelehnt|zurückgestellt/.test(b.ergebnis))));
+    };
+    const zeichnen = () => {
+      const l = gefiltert();
+      $('bbListe').innerHTML = l.length ? '<div class="bbuch">' + l.map(b => {
+        const faellig = b.bis && !b.erledigt && b.bis < heute;
+        return '<div class="bb' + (b.erledigt ? ' erl' : '') + '"><div><a class="pk" data-oeffne="' + esc(b.sitzung) + '">' + esc(b.nr) + '</a><div class="neben">' + esc(deDatum(b.datum)) +
+          (b.art === 'Umlaufbeschluss' ? '<br>Umlauf' : '') + '</div></div>' +
+          '<div><b>' + esc(b.thema) + '</b>' + (b.text ? '<div class="bbtext">' + esc(b.text) + '</div>' : '') + '</div>' +
+          '<div>' + (b.ergebnis ? '<span class="chip ' + (/abgelehnt/.test(b.ergebnis) ? 'rot' : (/zurück/.test(b.ergebnis) ? 'gelb' : 'gruen')) + '">' + esc(b.ergebnis) + '</span>' : '') +
+          '<div class="neben">' + esc(abstimmungText(b)) + '</div></div>' +
+          '<div>' + (b.zustaendig ? esc(b.zustaendig) : '') + (b.bis ? '<div>' + (faellig ? '<span class="chip rot">bis ' + esc(deDatum(b.bis)) + '</span>' : '<span class="neben">bis ' + esc(deDatum(b.bis)) + '</span>') + '</div>' : '') + '</div>' +
+          '<div><label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--text)"><input type="checkbox" data-erl="' + esc(b.nr) + '"' + (b.erledigt ? ' checked' : '') + ' style="width:auto"> erledigt</label></div></div>';
+      }).join('') + '</div>' : '<div class="leer">' + (alle.length ? 'Keine Beschlüsse für diese Auswahl.' : 'Noch keine Beschlüsse. Sie entstehen unter „Sitzungen &amp; Protokolle“.') + '</div>';
+      document.querySelectorAll('[data-oeffne]').forEach(a => a.addEventListener('click', () => versuche(() => zeigeVorstand(a.dataset.oeffne))));
+      document.querySelectorAll('[data-erl]').forEach(c => c.addEventListener('change', () => versuche(async () => {
+        await rufe('adminBeschlussErledigt', token, c.dataset.erl, c.checked);
+        const b = alle.find(x => x.nr === c.dataset.erl);
+        if (b) b.erledigt = c.checked;
+        zeichnen();
+      })));
+    };
+    ['bbJahr', 'bbSuche', 'bbOffen'].forEach(id => { $(id).addEventListener('input', zeichnen); $(id).addEventListener('change', zeichnen); });
+    zeichnen();
+
+    $('bbDruck').addEventListener('click', () => versuche(async () => {
+      const l = gefiltert().slice().sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true }));
+      if (!l.length) { meldung('Keine Beschlüsse zum Drucken.', 'fehler'); return; }
+      const j = $('bbJahr').value;
+      const h = '<div class="anwliste">' + logoHtml() + '<h1>Beschlussbuch' + (j === 'alle' ? '' : ' ' + esc(j)) + '</h1>' +
+        '<div class="unterkopf">' + esc(d.vereinsname) + ' · Stand ' + esc(deDatum(heute)) + '</div>' +
+        '<table class="bbdruck"><thead><tr><th>Nr.</th><th>Datum</th><th>Beschluss</th><th>Abstimmung</th><th>Zuständig / erledigt</th></tr></thead><tbody>' +
+        l.map(b => '<tr><td>' + esc(b.nr) + '</td><td>' + esc(deDatum(b.datum)) + (b.art === 'Umlaufbeschluss' ? '<br>(Umlauf)' : '') + '</td>' +
+          '<td><b>' + esc(b.thema) + '</b>' + (b.text ? '<div style="white-space:pre-wrap">' + esc(b.text) + '</div>' : '') + '</td>' +
+          '<td>' + [esc(b.ergebnis), esc(abstimmungText(b))].filter(Boolean).join('<br>') + '</td>' +
+          '<td>' + esc(b.zustaendig) + (b.bis ? '<br>bis ' + esc(deDatum(b.bis)) : '') + (b.erledigt ? '<br>✓ erledigt' : '') + '</td></tr>').join('') +
+        '</tbody></table></div>';
+      await drucken(h);
+      vAblageAnbieten('Beschlussbuch-' + j, 'Beschlussbuch' + (j === 'alle' ? '' : ' ' + j), h);
+    }));
   }
 
   /* ---------- Start ---------- */
