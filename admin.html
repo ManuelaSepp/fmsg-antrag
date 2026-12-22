@@ -85,6 +85,8 @@
     .mpop .h2 { margin-top: 8px; }
     .mpop .fehlt { color: var(--rot); font-weight: 700; }
     .mpop .pf { padding: 5px 12px; font-size: 12px; color: var(--grau); border-top: 1px solid #eef2f7; text-align: right; }
+    .selten { text-align: right; margin: 18px 0 4px; }
+    .selten .klein { background: none; border: 0; color: var(--grau); font-size: 12.5px; text-decoration: underline; cursor: pointer; padding: 4px; }
     details.klapp { border: 1px solid var(--rand); border-radius: 10px; margin-top: 10px; background: #fbfcfe; }
     details.klapp > summary { padding: 10px 14px; cursor: pointer; font-weight: 700; }
     details.klapp > summary .neben { font-weight: 400; color: var(--grau); font-size: 13px; }
@@ -894,8 +896,7 @@
     html += '<div class="zeile">';
     if (w.Status === 'Probezeit') html += '<button class="b gruen" data-status="vollmitglied">Vollmitglied machen</button>';
     if (w.Status === 'Mitglied') html += '<button class="b grau" data-status="probezeit">Auf Probezeit setzen</button>';
-    if (!ausgeschieden(w.Status)) html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>' +
-      '<button class="b grau" data-status="verstorben">Verstorben eintragen</button>';
+    if (!ausgeschieden(w.Status)) html += '<button class="b rot" data-status="austritt">Austritt eintragen</button>';
     if (ausgeschieden(w.Status) && w['Über Verein versichert'] === 'Ja' && !w['DMFV gekündigt am'])
       html += '<button class="b" data-status="dmfvGekuendigt">Beim DMFV gekündigt</button>';
     if (ausgeschieden(w.Status)) html += '<button class="b grau" data-status="reaktivieren">' + (w.Status === 'Verstorben' ? 'Verstorben zurücknehmen' : 'Austritt zurücknehmen') + '</button>';
@@ -1019,6 +1020,9 @@
       (prot.length ? '<div class="prot">' + prot.map(p => protZeile(p, false)).join('') + '</div>' : '<div class="leer">Noch keine Einträge.</div>') +
       '</div></details>';
 
+    /* Selten gebraucht: ganz unten, klein */
+    if (!ausgeschieden(w.Status)) html += '<div class="selten"><button class="klein" data-status="verstorben">Verstorben eintragen …</button></div>';
+
     $('inhalt').innerHTML = html;
     const dateienBox = $('dateienKlapp');
     dateienHolen.then(d => { if (dateienBox.isConnected) dateienZeigen(d); }, () => {
@@ -1063,6 +1067,7 @@
         datum = prompt('Probezeit bis (JJJJ-MM-TT):', vorschlag);
         if (datum === null) return;
       } else if (a === 'verstorben') {
+        if (!confirm(name + ' wirklich als verstorben eintragen?')) return;
         datum = prompt('Sterbedatum (JJJJ-MM-TT):', new Date().toISOString().slice(0, 10));
         if (datum === null) return;
       } else if (a === 'austritt' || a === 'dmfvGekuendigt') {
