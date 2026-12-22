@@ -1651,6 +1651,8 @@
           continue;
         }
         html += '<div class="top">' + esc(z.trim()) + '</div>';
+      } else if (art === 'protokoll' && /^\s*Ort:/.test(z)) {
+        html += '<div class="zl" style="text-align:center">' + esc(z.trim()) + '</div>';
       } else if (/^\s*Tagesordnung:\s*$/.test(z)) {
         html += '<div class="to-titel">Tagesordnung:</div>';
       } else {
