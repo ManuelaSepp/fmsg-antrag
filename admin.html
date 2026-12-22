@@ -932,7 +932,8 @@
         : k === 'Bemerkung'
         ? '<textarea data-feld="' + esc(k) + '">' + esc(w[k]) + '</textarea>'
         : '<input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '"' +
-          (k === 'Familie mit Nr.' ? ' placeholder="Nr. der Hauptperson, z. B. 4"' : '') + '>';
+          (k === 'Familie mit Nr.' ? ' placeholder="Nr. der Hauptperson, z. B. 4" list="famSonderListe"' : '') + '>' +
+          (k === 'Familie mit Nr.' ? '<datalist id="famSonderListe"><option value="Hauptperson"><option value="Familie zahlt woanders"></datalist>' : '');
       return '<div style="grid-column:span ' + breite + '" title="' + esc(k) + '">' + (k === 'Bemerkung' ? '' : '<label>' + esc(kurz[k] || k) + '</label>') + ctl + '</div>';
     };
     const kachel = (stufe, titel, inhalt) => '<div class="k s' + stufe + '"><h3>' + esc(titel) + '</h3><div class="in">' + inhalt + '</div></div>';
@@ -949,9 +950,11 @@
       const f = r.familie || {};
       let t = '';
       if (f.haupt) t += '<div>Gehört zur Familie von ' + famLink(f.haupt) + '</div>';
+      if (f.sonder === 'Hauptperson') t += '<div>Nur diese Person der Familie ist bei uns. Sie zahlt den DMFV-Familien-Grundbeitrag über uns (Tarif: normale Klasse, z. B. „Basis“).</div>';
+      if (f.sonder === 'Familie zahlt woanders') t += '<div>Nur diese Person der Familie ist bei uns. Den DMFV-Familien-Grundbeitrag zahlt die Familie woanders, hier nur der Zuschlag (Tarif: „Familie …“).</div>';
       if (f.hauptFehlt) t += '<div>Nummer ' + esc(w['Familie mit Nr.']) + ' gibt es nicht.</div>';
       if (f.mitglieder && f.mitglieder.length) t += '<div>Hauptperson der Familie. Dazu gehören: ' + f.mitglieder.map(famLink).join(', ') + '</div>';
-      if (!t) t = '<div class="neben">Nur bei DMFV-Familie: weitere Familienmitglieder tragen hier die Nummer der Hauptperson ein.</div>';
+      if (!t) t = '<div class="neben">Nur bei DMFV-Familie: weitere Familienmitglieder tragen hier die Nummer der Hauptperson ein. Ist nur eine Person der Familie bei uns: „Hauptperson“ (zahlt den Familienbeitrag über uns) oder „Familie zahlt woanders“.</div>';
       return '<div class="famBox" style="grid-column:span 6">' + t + '</div>';
     };
     const verband = kachel(1, 'Verband & Versicherung',
