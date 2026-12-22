@@ -63,6 +63,8 @@
     .k input, .k textarea, .k select { width: 100%; min-width: 0; padding: 5px 8px; font-size: 14px; }
     .k select { text-overflow: ellipsis; }
     .k textarea { min-height: 54px; }
+    .k .nurlesen { font-weight: 700; font-size: 14px; padding: 6px 2px; white-space: nowrap; }
+    @media (max-width: 600px) { .k .nurlesen { font-size: 12.5px; letter-spacing: -0.2px; } }
     .k .unter { grid-column: 1 / -1; font-size: 12px; font-weight: 700; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--rand); }
     .k table.info td { padding: 3px 4px; font-size: 13px; }
     .k table.beitrag td:first-child { width: auto; color: var(--text); }
@@ -938,7 +940,7 @@
     };
     const kachel = (stufe, titel, inhalt) => '<div class="k s' + stufe + '"><h3>' + esc(titel) + '</h3><div class="in">' + inhalt + '</div></div>';
     const person = kachel(1, 'Person & Kontakt',
-      feld('Vorname', 3) + feld('Nachname', 3) + feld('Straße', 5) + feld('Hausnummer', 1) + feld('PLZ', 2) + feld('Ort', 4) +
+      feld('Vorname', 2) + feld('Nachname', 2) + '<div style="grid-column:span 2" title="Mitgliedsnummer (nicht änderbar)"><label>Mitglieds-Nr.</label><div class="nurlesen">' + esc(w['Mitglied-Nr.']) + '</div></div>' + feld('Straße', 5) + feld('Hausnummer', 1) + feld('PLZ', 2) + feld('Ort', 4) +
       feld('Telefon', 3) + feld('Geburtsdatum', 3) + feld('E-Mail', 6) +
       '<div class="unter">Gesetzlicher Vertreter (nur bei Minderjährigen)</div>' +
       feld('Vertreter Name', 3) + feld('Vertreter Telefon', 3) + feld('Vertreter E-Mail', 6));
