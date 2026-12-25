@@ -91,6 +91,10 @@
     .mpop h4 + div, .mpop div + h4 { margin-top: 0; }
     .mpop .h2 { margin-top: 8px; }
     .mpop .fehlt { color: var(--rot); font-weight: 700; }
+    .mpop .pbt { padding: 8px 12px; background: #fcfdff; border-top: 1px solid #d3e2f2; line-height: 1.5; }
+    .mpop .pbt .z { display: flex; justify-content: space-between; gap: 12px; }
+    .mpop .pbt .z span:last-child { white-space: nowrap; }
+    .mpop .pbt .sum { font-weight: 700; border-top: 1px solid #c9def3; margin-top: 3px; padding-top: 3px; }
     .mpop .pf { padding: 5px 12px; font-size: 12px; color: var(--grau); border-top: 1px solid #eef2f7; text-align: right; }
     .austrittbox { border: 1px solid #f1d2d2; background: #fffafa; border-radius: 10px; padding: 10px 14px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
     .austrittbox label { display: inline-flex; gap: 5px; align-items: center; font-weight: 400; }
@@ -687,6 +691,16 @@
     const alt = document.getElementById('mPop');
     if (alt) alt.remove();
   }
+  const euro = x => Number(x || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  /* Beitrag in der Vorschau: dieselben Zahlen wie in der Kachel „Beitrag“ beim Mitglied. */
+  function vorschauBeitrag(b) {
+    if (!b) return '';
+    const z = (text, betrag, k) => '<div class="z' + (k || '') + '"><span>' + esc(text) + '</span><span>' + esc(euro(betrag)) + '</span></div>';
+    return '<div class="pbt"><h4>Beitrag ' + esc(b.jahr) + '</h4>' + (
+      b.kein ? '<div>' + esc(b.kein) + '</div>'
+      : b.fehler ? '<div class="fehlt">Nicht berechenbar: ' + esc(b.fehler) + '</div>'
+      : (b.posten || []).map(p => z(p.text, p.betrag)).join('') + z('Abbuchung gesamt', b.betrag, ' sum')) + '</div>';
+  }
   function vorschauZeigen(el) {
     if (!window.matchMedia('(hover: hover)').matches) return;
     vorschauWeg();
@@ -723,7 +737,7 @@
           '<div>Kenntnisnachweis bis ' + (v.kenntnisBis ? '<b>' + esc(v.kenntnisBis) + '</b>' : fehlt) + '</div>' +
           '<h4 class="h2">Bank / SEPA</h4>' +
           zeile([v.mandat && 'Mandat ' + v.mandat, v.iban4 && 'IBAN …' + v.iban4]) +
-        '</div></div><div class="pf">Klicken öffnet das Mitglied</div>';
+        '</div></div>' + vorschauBeitrag(v.kosten) + '<div class="pf">Klicken öffnet das Mitglied</div>';
       document.body.appendChild(pop);
       const r = el.getBoundingClientRect(), b = pop.offsetWidth, hgt = pop.offsetHeight;
       let left = Math.min(r.left + 280, window.innerWidth - b - 10);
@@ -1001,7 +1015,6 @@
     const bank = kachel(2, 'Bank / SEPA',
       feld('Kontoinhaber', 6) + feld('IBAN', 4) + feld('BIC', 2) + feld('Bank', 2) + feld('Mandatsreferenz', 2) + feld('Mandatsdatum', 2));
     const bemerkung = kachel(3, 'Bemerkung', feld('Bemerkung', 6));
-    const euro = x => Number(x || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     const bt = r.beitrag || {};
     const beitrag = kachel(2, 'Beitrag ' + (bt.jahr || ''), '<div style="grid-column:1/-1">' + (
       bt.kein ? '<div class="neben">' + esc(bt.kein) + '</div>' :
