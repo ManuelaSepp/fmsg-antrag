@@ -44,6 +44,13 @@
     .chip.gelb { background: var(--gelb); color: #7a5b00; }
     .chip.gruen { background: #e8f6ec; color: #1d5e38; }
     .famBox { font-size: 13px; align-self: end; padding: 6px 8px; border-radius: 8px; background: #fff7f0; border: 1px solid #f3d9c2; }
+    .listentitel { padding: 7px 14px; font-size: 13px; font-weight: 700; color: #2b5783; background: #ebf2fb; border-bottom: 1px solid var(--rand); }
+    .listentitel.fam { color: #2a6a44; background: #e2f3e7; }
+    .eintrag.fam { background: #fbfefc; border-left: 4px solid #d3ecdb; }
+    .eintrag.fam:hover { background: var(--blau-hell); }
+    .eintrag.famEnde { border-bottom: 2px solid #c3e2cd; }
+    .chip.fam { background: #e2f3e7; color: #2a6a44; margin-left: 4px; }
+    @media (max-width: 600px) { .eintrag .haupt { min-width: 0; overflow-wrap: anywhere; } .chip.fam { white-space: normal; margin-left: 0; border-radius: 10px; } }
     .chip.apricot { background: #fff1e6; color: #8a4b14; margin-left: 4px; }
     /* Mitglied: Daten in Kacheln, zwei Spalten (links blau, rechts grün) */
     .spalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
@@ -744,6 +751,14 @@
     document.querySelectorAll('[data-nr]').forEach(el => el.addEventListener('click', () => { navListe = liste.map(m => String(m.nr)); versuche(() => zeigeMitglied(el.dataset.nr)); }));
   }
 
+  /* Familien nach oben, zusammengehörige Personen untereinander (Hauptperson zuerst). */
+  function familienZuerst(liste) {
+    const fam = liste.filter(m => m.familie), rest = liste.filter(m => !m.familie);
+    fam.sort((a, b) => a.familie.name.localeCompare(b.familie.name, 'de') || String(a.familie.id).localeCompare(String(b.familie.id)) ||
+      (b.familie.haupt ? 1 : 0) - (a.familie.haupt ? 1 : 0) || a.name.localeCompare(b.name, 'de'));
+    return fam.concat(rest);
+  }
+
   async function zeigeMitglieder(frisch) {
     /* Schon einmal geladen? Dann Liste sofort zeigen und im Hintergrund auffrischen. */
     const sofort = frisch !== true && mitgliederCache.length > 0;
@@ -788,12 +803,16 @@
       const kat = m => (m.vorschau && m.vorschau.beitrag) || '';
       const passtKategorie = m => !kf || (sonderKategorie(kf) ? sonderKategorie(kat(m)) === kf
         : kf === 'Schüler' ? kat(m).toLowerCase().indexOf('sch') === 0 : !sonderKategorie(kat(m)) && kat(m).toLowerCase().indexOf('sch') !== 0);
-      const treffer = mitgliederCache.filter(m =>
+      const treffer = familienZuerst(mitgliederCache.filter(m =>
         m.status !== 'Verstorben' && (f ? m.status === f : !ausgeschieden(m.status)) && passtKategorie(m) &&
-        (!q || [m.name, m.ort, m.email, m.nr, kat(m)].join(' ').toLowerCase().indexOf(q) !== -1));
-      $('mListe').innerHTML = treffer.length ? treffer.map(m =>
-        '<div class="eintrag" data-nr="' + esc(m.nr) + '"><span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span>' +
+        (!q || [m.name, m.ort, m.email, m.nr, kat(m), m.familie ? 'Familie ' + m.familie.name : ''].join(' ').toLowerCase().indexOf(q) !== -1)));
+      const anzFam = treffer.filter(m => m.familie).length;
+      const titel = i => !anzFam ? '' : i === 0 ? '<div class="listentitel fam">Familien</div>' : i === anzFam ? '<div class="listentitel">Weitere Mitglieder</div>' : '';
+      const famKlasse = (m, i) => !m.familie ? '' : ' fam' + (treffer[i + 1] && treffer[i + 1].familie && treffer[i + 1].familie.id !== m.familie.id ? ' famEnde' : '');
+      $('mListe').innerHTML = treffer.length ? treffer.map((m, i) => titel(i) +
+        '<div class="eintrag' + famKlasse(m, i) + '" data-nr="' + esc(m.nr) + '"><span class="chip ' + chipFarbe(m.status) + '">' + esc(m.status) + '</span>' +
         '<div class="haupt"><strong>' + esc(m.name) + '</strong>' +
+        (m.familie ? '<span class="chip fam">Familie ' + esc(m.familie.name) + (m.familie.haupt ? ' · Hauptperson' : '') + '</span>' : '') +
         (sonderKategorie(kat(m)) ? '<span class="chip apricot" title="kein Vereinsbeitrag, nur DMFV">' + esc(sonderKategorie(kat(m))) + '</span>' : '') + '<div class="neben">' + esc([m.ort, m.email, m.telefon].filter(Boolean).join(' · ')) + '</div></div>' +
         '<span class="neben">' + esc(m.nr) + '</span></div>').join('') : '<div class="leer">Keine Treffer.</div>';
       document.querySelectorAll('[data-nr]').forEach(el => {
