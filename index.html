@@ -964,6 +964,11 @@
     if (!st || !st.ok) return false;
     return !n.feld || ($(n.feld) && $(n.feld).value.trim() === n.wert(st));
   }
+  // „Gültig bis“: frühestens heute.
+  function heuteIso() {
+    const h = new Date(), z = n => String(n).padStart(2, '0');
+    return h.getFullYear() + '-' + z(h.getMonth() + 1) + '-' + z(h.getDate());
+  }
   // Dachverband und Versicherung laufen immer bis 31.12.: kein Datum abfragen.
   function jahresende() {
     return new Date().getFullYear() + '-12-31';
@@ -1646,7 +1651,8 @@
       if (el.required && leer) {
         melde(feldName(el), el);
       } else if (!el.checkValidity() || (el.id === 'iban' && mitSepa && !ibanGueltig(el.value))) {
-        melde(feldName(el) + ' (bitte prüfen, die Angabe stimmt so nicht)', el);
+        melde(el.id === 'knGueltigBis' ? 'Kenntnisnachweis: „Gültig bis“ muss in der Zukunft liegen'
+          : feldName(el) + ' (bitte prüfen, die Angabe stimmt so nicht)', el);
       } else return;
       el.classList.add('feld-fehlt');
     });
@@ -1811,6 +1817,7 @@
   $('mitgliedAb').addEventListener('change', aktualisiereKosten);
   $('bankGeaendert').addEventListener('change', sepaAnzeigen);
   ['knGueltigBis', 'mitgliedsnummerVerband'].forEach(id => $(id).addEventListener('input', pruefeNachweisPflicht));
+  $('knGueltigBis').min = heuteIso();
   $('eidHinweis').innerHTML = EID_HINWEIS;
   $('eidBeantragenHinweis').innerHTML = EID_BEANTRAGEN;
   $('schuelerAzubiNachweis').addEventListener('change', aktualisiereKosten);
@@ -1935,7 +1942,7 @@
       box.innerHTML =
         '<h2 style="margin-top:0">' + escapeHtml(a.titel) + '</h2>' +
         (a.ohneDatei ? '' : '<div class="feld"><label>Datei</label><input type="file" id="nr_datei_' + i + '" accept="image/*,.pdf,application/pdf"></div>') +
-        (a.datum ? '<div class="feld"><label>Gültig bis</label><input type="date" id="nr_datum_' + i + '"></div>' : '') +
+        (a.datum ? '<div class="feld"><label>Gültig bis</label><input type="date" min="' + heuteIso() + '" id="nr_datum_' + i + '"></div>' : '') +
         (a.nummer ? '<div class="feld"><label>' + (a.ohneDatei ? 'E-ID (Nummer)' : 'Mitgliedsnummer') + '</label><input type="text" id="nr_nummer_' + i + '">' +
           (a.ohneDatei ? '<div class="hinweis">' + EID_HINWEIS + '<br>' + EID_BEANTRAGEN + '</div>' : '') + '</div>' : '');
       ziel.appendChild(box);
@@ -1958,6 +1965,7 @@
         if (a.ohneDatei ? !nummer : !f) continue;
         const datum = a.jahr ? jahresende() : ($('nr_datum_' + i) ? $('nr_datum_' + i).value : '');
         if (a.datum && !datum) throw new Error('Bitte bei „' + a.titel + '“ angeben, bis wann der Nachweis gültig ist.');
+        if (a.datum && datum < heuteIso()) throw new Error('Bei „' + a.titel + '“ muss „Gültig bis“ in der Zukunft liegen.');
         uploads.push({
           art: a.art,
           datei: f ? await fileZuPayload(f) : null,
