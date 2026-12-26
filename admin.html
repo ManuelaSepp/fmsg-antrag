@@ -1001,10 +1001,12 @@
       const f = r.familie || {};
       let t = '';
       if (f.haupt) t += '<div>Gehört zur Familie von ' + famLink(f.haupt) + '</div>';
-      if (f.sonder === 'Hauptperson') t += '<div>Nur diese Person der Familie ist bei uns. Sie zahlt den DMFV-Familien-Grundbeitrag über uns (Tarif: normale Klasse, z. B. „Basis“).</div>';
-      if (f.sonder === 'Familie zahlt woanders') t += '<div>Nur diese Person der Familie ist bei uns. Den DMFV-Familien-Grundbeitrag zahlt die Familie woanders, hier nur der Zuschlag (Tarif: „Familie …“).</div>';
+      /* „Nur diese Person“ gilt nur, wenn kein weiteres Mitglied auf sie verweist. */
+      const mitFamilie = !!(f.mitglieder && f.mitglieder.length);
+      if (f.sonder === 'Hauptperson' && !mitFamilie) t += '<div>Nur diese Person der Familie ist bei uns. Sie zahlt den DMFV-Familien-Grundbeitrag über uns (Tarif: normale Klasse, z. B. „Basis“).</div>';
+      if (f.sonder === 'Familie zahlt woanders' && !mitFamilie) t += '<div>Nur diese Person der Familie ist bei uns. Den DMFV-Familien-Grundbeitrag zahlt die Familie woanders, hier nur der Zuschlag (Tarif: „Familie …“).</div>';
       if (f.hauptFehlt) t += '<div>Nummer ' + esc(w['Familie mit Nr.']) + ' gibt es nicht.</div>';
-      if (f.mitglieder && f.mitglieder.length) t += '<div>Hauptperson der Familie. Dazu gehören: ' + f.mitglieder.map(famLink).join(', ') + '</div>';
+      if (mitFamilie) t += '<div>Hauptperson der Familie' + (f.sonder === 'Familie zahlt woanders' ? '' : ', zahlt den DMFV-Familien-Grundbeitrag über uns') + '. Ebenfalls bei uns: ' + f.mitglieder.map(famLink).join(', ') + '</div>';
       if (!t) t = '<div class="neben">Nur bei DMFV-Familie: weitere Familienmitglieder tragen hier die Nummer der Hauptperson ein. Ist nur eine Person der Familie bei uns: „Hauptperson“ (zahlt den Familienbeitrag über uns) oder „Familie zahlt woanders“.</div>';
       return '<div class="famBox" style="grid-column:span 6">' + t + '</div>';
     };
