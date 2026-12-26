@@ -587,6 +587,11 @@
   </div>
 
   <h2>EU-Registrierung/E-ID</h2>
+  <div id="eidBekannt" class="info hidden">
+    <div id="eidBekanntText"></div>
+    <button type="button" class="button-klein" id="eidAendern" style="margin-top:10px">E-ID ändern</button>
+  </div>
+  <div id="euAbfrage">
   <div class="grid">
     <div class="feld">
       <label for="euRegistrierung">EU-Registrierung/E-ID vorhanden? <span class="pflicht">*</span></label>
@@ -610,8 +615,14 @@
   <div id="euFehltHinweis" class="conditional hidden">
     <div class="hinweis" id="eidBeantragenHinweis"></div>
   </div>
+  </div>
 
   <h2>Kenntnisnachweis</h2>
+  <div id="knBekannt" class="info hidden">
+    <div id="knBekanntText"></div>
+    <button type="button" class="button-klein" id="knAendern" style="margin-top:10px">Neuen Nachweis hochladen</button>
+  </div>
+  <div id="knAbfrage">
   <div class="grid">
     <div class="feld">
       <label for="kenntnisnachweis">Kenntnisnachweis vorhanden? <span class="pflicht">*</span></label>
@@ -642,9 +653,15 @@
       </div>
     </div>
   </div>
+  </div>
 
   <h2>Dachverband</h2>
   <div id="ueberVereinHinweis" class="info hidden"></div>
+  <div id="verbandBekannt" class="info hidden">
+    <div id="verbandBekanntText"></div>
+    <button type="button" class="button-klein" id="verbandAendern" style="margin-top:10px">Ändern</button>
+  </div>
+  <div id="verbandAbfrage">
   <div class="grid" id="dachverbandFrageBereich">
     <div class="feld">
       <label for="dachverbandVorhanden">Bereits Mitglied in einem Dachverband? <span class="pflicht">*</span></label>
@@ -715,6 +732,8 @@
       </div>
     </div>
     <div id="dmfvInfoLink" class="info"></div>
+  </div>
+
   </div>
 
   <div id="beginnBereich">
@@ -976,6 +995,8 @@
     if (!hinweis) return;
     const vor = nachweisLiegtVor(id);
     hinweis.classList.toggle('hidden', !vor);
+    const stern = document.querySelector('label[for="' + id + '"] .pflicht');
+    if (stern) stern.classList.toggle('hidden', vor);
     if (!vor) return;
     const st = config.nachweise[NACHWEIS_FELD[id].art];
     hinweis.textContent = '✓ Liegt uns schon vor' +
@@ -998,7 +1019,7 @@
     zeigeDachverbandNachweis();
   }
   function zeigeDachverbandNachweis() {
-    const bekannt = verbandsnummerBekannt();
+    const bekannt = nachweisLiegtVor('dachverbandNachweis');
     show('dachverbandNachweisFeld', !bekannt);
     if (bekannt) $('dachverbandNachweis').value = '';
     show('dmfvMitgliedskarteHinweis', !bekannt && $('dachverbandVorhanden').value === 'Ja' &&
@@ -1122,6 +1143,11 @@
     if (!ja) $('eID').value = '';
   }
 
+  function zeigeBekannt(kasten, abfrage, bekannt, text) {
+    $(kasten + 'Text').textContent = bekannt ? text : '';
+    show(kasten, bekannt);
+    show(abfrage, !bekannt);
+  }
   function aktualisiereKn() {
     const wert = $('kenntnisnachweis').value;
     const ja = wert === 'Ja';
@@ -1768,6 +1794,9 @@
   $('mitgliedAb').addEventListener('change', aktualisiereKosten);
   $('bankGeaendert').addEventListener('change', sepaAnzeigen);
   ['knGueltigBis', 'mitgliedsnummerVerband'].forEach(id => $(id).addEventListener('input', pruefeNachweisPflicht));
+  $('verbandAendern').addEventListener('click', () => zeigeBekannt('verbandBekannt', 'verbandAbfrage', false));
+  $('eidAendern').addEventListener('click', () => zeigeBekannt('eidBekannt', 'euAbfrage', false));
+  $('knAendern').addEventListener('click', () => zeigeBekannt('knBekannt', 'knAbfrage', false));
   $('eidHinweis').innerHTML = EID_HINWEIS;
   $('eidBeantragenHinweis').innerHTML = EID_BEANTRAGEN;
   $('schuelerAzubiNachweis').addEventListener('change', aktualisiereKosten);
@@ -1853,6 +1882,10 @@
 
       if (p.eID) { $('euRegistrierung').value = 'Ja'; aktualisiereEu(); setzeWert('eID', p.eID); }
       if (p.knGueltigBis) { $('kenntnisnachweis').value = 'Ja'; aktualisiereKn(); setzeWert('knGueltigBis', p.knGueltigBis); }
+      // Liegt schon alles vor: nur anzeigen statt abfragen, ändern geht über den Knopf.
+      zeigeBekannt('eidBekannt', 'euAbfrage', !!p.eID, '✓ Deine E-ID ist bei uns hinterlegt: ' + p.eID);
+      const kn = (config.nachweise && config.nachweise.kn) || {};
+      zeigeBekannt('knBekannt', 'knAbfrage', !!kn.ok, '✓ Dein Kenntnisnachweis liegt uns vor, gültig bis ' + deDatum(kn.bis) + '.');
 
       if (ueberVereinVersichert()) {
         // Nichts abfragen: Tarif und Nummer stehen im Blatt und bleiben unverändert.
@@ -1867,6 +1900,10 @@
         setzeWert('dachverband', p.dachverband);
         aktualisiereDmfv();
         setzeWert('mitgliedsnummerVerband', p.mitgliedsnummerVerband);
+        // Verband und Nummer hinterlegt: nur anzeigen.
+        zeigeBekannt('verbandBekannt', 'verbandAbfrage', !!$('dachverband').value && verbandsnummerBekannt(),
+          '✓ Dein Dachverband ist bei uns hinterlegt: ' + p.dachverband + ', Mitgliedsnummer ' + p.mitgliedsnummerVerband + '.');
+        if (p.dachverband === 'DMFV') $('verbandAendern').textContent = 'Ändern oder über den FMSG Aschheim versichern';
       }
       show('kostenBereich', false);
       pruefeNachweisPflicht();
