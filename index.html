@@ -1164,11 +1164,12 @@
     const entscheidungSichtbar = bestehendDmfv || neuOhneDachverband;
 
     show('dmfvEntscheidungBereich', entscheidungSichtbar);
-    setRequired('versicherungUeberVerein', entscheidungSichtbar);
+    // Schon beim DMFV: freiwillig, leer zählt als „Nein“. Ohne Dachverband: Pflicht.
+    setRequired('versicherungUeberVerein', neuOhneDachverband);
 
     if (entscheidungSichtbar) {
       $('dmfvEntscheidungLabel').innerHTML = bestehendDmfv
-        ? 'Du bist bisher einzeln oder über einen anderen Verein beim DMFV versichert. Möchtest du ab dem nächstmöglichen Zeitpunkt über den FMSG Aschheim beim DMFV versichert sein? <span class="pflicht">*</span>'
+        ? 'Du bist bisher einzeln oder über einen anderen Verein beim DMFV versichert. Möchtest du ab dem nächstmöglichen Zeitpunkt über den FMSG Aschheim beim DMFV versichert sein?'
         : 'DMFV-Mitgliedschaft über den FMSG Aschheim abschließen? <span class="pflicht">*</span>';
     } else {
       $('versicherungUeberVerein').value = '';
