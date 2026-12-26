@@ -289,6 +289,10 @@
     .pruefmeldung.fehler { display: block; color: #962a2a; background: #fce8e6; }
     .pruefmeldung.warnung { display: block; color: #705000; background: var(--gelb-hell); }
 
+    .feld-fehlt { border-color: var(--rot) !important; outline: 1px solid var(--rot); }
+    .fehlt-liste { margin: 8px 0 0; padding-left: 20px; }
+    .fehlt-liste button { border: 0; background: none; padding: 3px 0; font: inherit; color: inherit; text-decoration: underline; text-align: left; cursor: pointer; }
+
     .iban-status { margin-top: 6px; font-size: 13px; }
     .iban-status.ok { color: #137333; }
     .iban-status.fehler { color: #b3261e; }
@@ -589,7 +593,6 @@
   <h2>EU-Registrierung/E-ID</h2>
   <div id="eidBekannt" class="info hidden">
     <div id="eidBekanntText"></div>
-    <button type="button" class="button-klein" id="eidAendern" style="margin-top:10px">E-ID ändern</button>
   </div>
   <div id="euAbfrage">
   <div class="grid">
@@ -620,7 +623,6 @@
   <h2>Kenntnisnachweis</h2>
   <div id="knBekannt" class="info hidden">
     <div id="knBekanntText"></div>
-    <button type="button" class="button-klein" id="knAendern" style="margin-top:10px">Neuen Nachweis hochladen</button>
   </div>
   <div id="knAbfrage">
   <div class="grid">
@@ -659,7 +661,6 @@
   <div id="ueberVereinHinweis" class="info hidden"></div>
   <div id="verbandBekannt" class="info hidden">
     <div id="verbandBekanntText"></div>
-    <button type="button" class="button-klein" id="verbandAendern" style="margin-top:10px">Ändern</button>
   </div>
   <div id="verbandAbfrage">
   <div class="grid" id="dachverbandFrageBereich">
@@ -1390,6 +1391,8 @@
         aktualisierePersonenlogik();
         aktualisiereDachverband();
         wendeModusAn();
+        // Formular war beim Laden verborgen: Unterschriftsfelder neu vermessen.
+        setTimeout(() => [mitgliedSignaturPad, vertreterSignaturPad, sepaSignaturPad].forEach(p => p.resize()), 50);
       }, err => {
         show('ladeHinweis', false);
         form.classList.add('hidden');
@@ -1622,43 +1625,55 @@
     };
   }
 
-  function validiereSichtbareFelder() {
-    const felder = Array.from(form.querySelectorAll('input,select,textarea'));
-    for (const el of felder) {
-      if (!el.required || el.disabled) continue;
-      if (el.closest('.hidden')) continue;
-      if (!el.checkValidity()) {
-        el.reportValidity();
-        el.focus({ preventScroll: false });
-        return false;
-      }
-    }
+  /* Name eines Feldes für die Fehlerliste, z. B. „Telefon“ oder „E-ID (Nummer)“. */
+  function feldName(el) {
+    const label = document.querySelector('label[for="' + el.id + '"]') || el.closest('label');
+    const text = (label ? label.textContent : '').replace(/\*/g, '').replace(/\s+/g, ' ').trim() || 'Angabe';
+    const kurz = text.length > 80 ? text.slice(0, 77).replace(/\s+\S*$/, '') + ' …' : text;
+    return el.type === 'checkbox' ? 'Bestätigung: ' + kurz : kurz;
+  }
 
+  /* Prüft alles auf einmal und zeigt am Absende-Knopf, was noch fehlt (anklickbar). */
+  function validiereSichtbareFelder() {
+    form.querySelectorAll('.feld-fehlt').forEach(el => el.classList.remove('feld-fehlt'));
+    const offen = [];
+    const melde = (text, ziel) => offen.push({ text: text, ziel: ziel });
     const mitSepa = sepaAnzeigen();
-    if (mitSepa && !ibanGueltig($('iban').value)) {
-      $('iban').focus();
-      setMeldung('Bitte die IBAN prüfen.', 'fehler');
-      return false;
-    }
+
+    form.querySelectorAll('input,select,textarea').forEach(el => {
+      if (el.disabled || el.closest('.hidden')) return;
+      const leer = el.type === 'checkbox' ? !el.checked : !el.value;
+      if (el.required && leer) {
+        melde(feldName(el), el);
+      } else if (!el.checkValidity() || (el.id === 'iban' && mitSepa && !ibanGueltig(el.value))) {
+        melde(feldName(el) + ' (bitte prüfen, die Angabe stimmt so nicht)', el);
+      } else return;
+      el.classList.add('feld-fehlt');
+    });
 
     if (config.modus === 'papier') {
-      if (!$('papierScan').files[0]) {
-        setMeldung('Bitte den Scan des unterschriebenen Papierantrags hochladen.', 'fehler');
-        return false;
-      }
-      return true;
+      if (!$('papierScan').files[0] && !offen.some(o => o.ziel === $('papierScan'))) melde('Scan des unterschriebenen Papierantrags', $('papierScan'));
+    } else {
+      [[istMinderjaehrig(), vertreterSignaturPad, 'vertreterUnterschriftBox', 'Unterschrift gesetzliche Vertretung'],
+       [mitSepa, sepaSignaturPad, 'sepaUnterschriftBox', 'Unterschrift SEPA-Lastschriftmandat'],
+       [true, mitgliedSignaturPad, 'mitgliedUnterschriftBox', 'Unterschrift Mitglied / Antragsteller']
+      ].forEach(u => {
+        if (!u[0] || !u[1].leer()) return;
+        u[1].markiereFehler();
+        melde(u[3], $(u[2]));
+      });
     }
+    if (!offen.length) return true;
 
-    let signaturFehlt = false;
-    if (mitgliedSignaturPad.leer()) { mitgliedSignaturPad.markiereFehler(); signaturFehlt = true; }
-    if (mitSepa && sepaSignaturPad.leer()) { sepaSignaturPad.markiereFehler(); signaturFehlt = true; }
-    if (istMinderjaehrig() && vertreterSignaturPad.leer()) { vertreterSignaturPad.markiereFehler(); signaturFehlt = true; }
-    if (signaturFehlt) {
-      setMeldung('Bitte die erforderlichen Unterschriften ergänzen.', 'fehler');
-      return false;
-    }
-
-    return true;
+    setMeldung('<strong>Es fehlt noch etwas. Klick auf einen Punkt, um dorthin zu springen:</strong><ul class="fehlt-liste">' +
+      offen.map((o, i) => '<li><button type="button" data-fehlt="' + i + '">' + escapeHtml(o.text) + '</button></li>').join('') + '</ul>', 'fehler');
+    pruefmeldung.querySelectorAll('[data-fehlt]').forEach(knopf => knopf.addEventListener('click', () => {
+      const ziel = offen[Number(knopf.dataset.fehlt)].ziel;
+      ziel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (ziel.matches('input,select,textarea')) ziel.focus({ preventScroll: true });
+    }));
+    pruefmeldung.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return false;
   }
 
   function dokumentBestaetigungen() {
@@ -1783,6 +1798,8 @@
     }
   });
 
+  // Rote Markierung verschwindet, sobald das Feld bearbeitet wird.
+  ['input', 'change'].forEach(art => form.addEventListener(art, e => e.target.classList.remove('feld-fehlt')));
   $('geburtsdatum').addEventListener('change', aktualisierePersonenlogik);
   $('beitragskategorie').addEventListener('change', aktualisierePersonenlogik);
   $('euRegistrierung').addEventListener('change', aktualisiereEu);
@@ -1794,9 +1811,6 @@
   $('mitgliedAb').addEventListener('change', aktualisiereKosten);
   $('bankGeaendert').addEventListener('change', sepaAnzeigen);
   ['knGueltigBis', 'mitgliedsnummerVerband'].forEach(id => $(id).addEventListener('input', pruefeNachweisPflicht));
-  $('verbandAendern').addEventListener('click', () => zeigeBekannt('verbandBekannt', 'verbandAbfrage', false));
-  $('eidAendern').addEventListener('click', () => zeigeBekannt('eidBekannt', 'euAbfrage', false));
-  $('knAendern').addEventListener('click', () => zeigeBekannt('knBekannt', 'knAbfrage', false));
   $('eidHinweis').innerHTML = EID_HINWEIS;
   $('eidBeantragenHinweis').innerHTML = EID_BEANTRAGEN;
   $('schuelerAzubiNachweis').addEventListener('change', aktualisiereKosten);
@@ -1882,8 +1896,8 @@
 
       if (p.eID) { $('euRegistrierung').value = 'Ja'; aktualisiereEu(); setzeWert('eID', p.eID); }
       if (p.knGueltigBis) { $('kenntnisnachweis').value = 'Ja'; aktualisiereKn(); setzeWert('knGueltigBis', p.knGueltigBis); }
-      // Liegt schon alles vor: nur anzeigen statt abfragen, ändern geht über den Knopf.
-      zeigeBekannt('eidBekannt', 'euAbfrage', !!p.eID, '✓ Deine E-ID ist bei uns hinterlegt: ' + p.eID);
+      // Liegt schon alles vor: nur anzeigen statt abfragen.
+      zeigeBekannt('eidBekannt', 'euAbfrage', !!p.eID, '✓ Deine E-ID ist bei uns hinterlegt: ' + p.eID + '.');
       const kn = (config.nachweise && config.nachweise.kn) || {};
       zeigeBekannt('knBekannt', 'knAbfrage', !!kn.ok, '✓ Dein Kenntnisnachweis liegt uns vor, gültig bis ' + deDatum(kn.bis) + '.');
 
@@ -1891,7 +1905,7 @@
         // Nichts abfragen: Tarif und Nummer stehen im Blatt und bleiben unverändert.
         $('ueberVereinHinweis').innerHTML = '<strong>Du bist über den FMSG Aschheim beim ' + escapeHtml(p.dachverband || 'DMFV') + ' versichert.</strong>' +
           '<div style="margin-top:6px;">' + (p.dmfvTarif ? 'Dein Tarif: ' + escapeHtml(p.dmfvTarif) + '. ' : '') +
-          'Hier musst du nichts angeben. Wenn du etwas ändern möchtest, melde dich bitte bei uns.</div>';
+          'Hier musst du nichts angeben.</div>';
         show('ueberVereinHinweis', true);
         show('dachverbandFrageBereich', false);
       } else if (p.dachverband || p.mitgliedsnummerVerband) {
@@ -1903,7 +1917,6 @@
         // Verband und Nummer hinterlegt: nur anzeigen.
         zeigeBekannt('verbandBekannt', 'verbandAbfrage', !!$('dachverband').value && verbandsnummerBekannt(),
           '✓ Dein Dachverband ist bei uns hinterlegt: ' + p.dachverband + ', Mitgliedsnummer ' + p.mitgliedsnummerVerband + '.');
-        if (p.dachverband === 'DMFV') $('verbandAendern').textContent = 'Ändern oder über den FMSG Aschheim versichern';
       }
       show('kostenBereich', false);
       pruefeNachweisPflicht();
