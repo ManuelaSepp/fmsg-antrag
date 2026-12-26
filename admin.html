@@ -358,6 +358,8 @@
   function protDetails(d) {
     return String(d || '').split(' | ').map(t => {
       const m = t.match(/^([^:]{1,60}): (.*) → (.*)$/);
+      /* Spalte „Fliegt nicht“ heißt in der Anzeige Aktiv/Passiv. */
+      if (m && m[1] === 'Fliegt nicht') { m[1] = 'Aktiv/Passiv'; [2, 3].forEach(i => { m[i] = m[i] === 'Ja' ? 'Passiv' : 'Aktiv'; }); }
       return m ? esc(m[1]) + ': <span class="alt">' + esc(m[2]) + '</span> → <span class="neu">' + esc(m[3]) + '</span>' : esc(t);
     }).join(' · ');
   }
@@ -963,14 +965,14 @@
     /* Daten: thematische Kacheln, links blau (Person, Mitgliedschaft, Bemerkung),
        rechts grün (Verband, Bank, Verlauf). Feldbreite in Sechsteln der Kachel. */
     const kurz = { 'Hausnummer': 'Nr.', 'Über Verein versichert': 'Über Verein vers.', 'Kenntnisnachweis gültig bis': 'Kenntnisnachw. bis',
-      'Verbands-Mitgliedsnr.': 'Verbands-Nr.', 'Versicherung gültig bis': 'Versich. gültig bis' };
+      'Verbands-Mitgliedsnr.': 'Verbands-Nr.', 'Versicherung gültig bis': 'Versich. gültig bis', 'Fliegt nicht': 'Aktiv/Passiv' };
     const benutzt = new Set();
     const feld = (k, breite) => {
       if (r.editierbar.indexOf(k) === -1) return '';
       benutzt.add(k);
       const datum = r.datumsfelder.indexOf(k) !== -1;
       const ctl = k === 'Fliegt nicht'
-        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>Nein</option><option value="Ja"' + (w[k] === 'Ja' ? ' selected' : '') + '>Ja – keine Meldungen zu eID, Kenntnisnachweis, Versicherung</option></select>'
+        ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>Aktiv</option><option value="Ja"' + (w[k] === 'Ja' ? ' selected' : '') + '>Passiv – fliegt nicht, keine Meldungen zu eID, Kenntnisnachweis, Versicherung</option></select>'
         : k === 'DMFV-Tarif'
         ? '<select data-feld="' + esc(k) + '"><option value=""' + (w[k] ? '' : ' selected') + '>–</option>' +
           TARIFE.concat(w[k] && TARIFE.indexOf(w[k]) === -1 ? [w[k]] : []).map(o =>
@@ -985,7 +987,7 @@
         : '<input data-feld="' + esc(k) + '" type="' + (datum ? 'date' : 'text') + '" value="' + esc(w[k]) + '"' +
           (k === 'Familie mit Nr.' ? ' placeholder="Nr. der Hauptperson, z. B. 4" list="famSonderListe"' : '') + '>' +
           (k === 'Familie mit Nr.' ? '<datalist id="famSonderListe"><option value="Hauptperson"><option value="Familie zahlt woanders"></datalist>' : '');
-      return '<div style="grid-column:span ' + breite + '" title="' + esc(k) + '">' + (k === 'Bemerkung' ? '' : '<label>' + esc(kurz[k] || k) + '</label>') + ctl + '</div>';
+      return '<div style="grid-column:span ' + breite + '" title="' + esc(k === 'Fliegt nicht' ? kurz[k] : k) + '">' + (k === 'Bemerkung' ? '' : '<label>' + esc(kurz[k] || k) + '</label>') + ctl + '</div>';
     };
     const kachel = (stufe, titel, inhalt) => '<div class="k s' + stufe + '"><h3>' + esc(titel) + '</h3><div class="in">' + inhalt + '</div></div>';
     const person = kachel(1, 'Person & Kontakt',
@@ -1167,7 +1169,7 @@
       window.scrollTo(0, y);
       const zeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
       $('speicherHinweis').className = 'speicherhinweis ok';
-      $('speicherHinweis').textContent = '✓ Gespeichert um ' + zeit + ': ' + Object.keys(aenderungen).join(', ');
+      $('speicherHinweis').textContent = '✓ Gespeichert um ' + zeit + ': ' + Object.keys(aenderungen).map(k => k === 'Fliegt nicht' ? 'Aktiv/Passiv' : k).join(', ');
     }));
 
     const linkAnzeigen = x => {
