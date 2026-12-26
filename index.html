@@ -133,6 +133,8 @@
     input:disabled, select:disabled { background: #f3f5f7; color: #4f5c68; }
 
     .hinweis-wichtig { font-size: 16px !important; font-weight: 700; color: var(--text, #222) !important; }
+    #nachreichListe .feld + .feld { margin-top: 14px; }
+
     .hinweis {
       margin-top: 6px;
       font-size: 13px;
@@ -584,10 +586,10 @@
     </div>
   </div>
 
-  <h2>EU-Registrierung</h2>
+  <h2>EU-Registrierung/E-ID</h2>
   <div class="grid">
     <div class="feld">
-      <label for="euRegistrierung">EU-Registrierung vorhanden? <span class="pflicht">*</span></label>
+      <label for="euRegistrierung">EU-Registrierung/E-ID vorhanden? <span class="pflicht">*</span></label>
       <select id="euRegistrierung" required>
         <option value="">Bitte auswählen</option>
         <option value="Ja">Ja</option>
@@ -598,17 +600,15 @@
   <div id="euDetails" class="conditional hidden">
     <div class="grid">
       <div class="feld">
-        <label for="eID">e-ID <span class="pflicht">*</span></label>
-        <input id="eID" type="text" placeholder="e-ID eintragen">
-      </div>
-      <div class="feld">
-        <label for="euNachweis">Nachweis der EU-Registrierung <span class="pflicht">*</span></label>
-        <input id="euNachweis" type="file" accept="image/*,.pdf,application/pdf">
-<div class="iban-status ok hidden nachweis-ok" id="euNachweisOk"></div>
-        <div class="nur-druck druck-datei" data-datei="euNachweis"></div>
-        <div class="hinweis">Bitte ein Foto oder eine PDF des Nachweises hochladen.</div>
+        <label for="eID">E-ID (Nummer) <span class="pflicht">*</span></label>
+        <input id="eID" type="text" placeholder="E-ID eintragen">
+        <div class="hinweis" id="eidHinweis"></div>
       </div>
     </div>
+  </div>
+
+  <div id="euFehltHinweis" class="conditional hidden">
+    <div class="hinweis" id="eidBeantragenHinweis"></div>
   </div>
 
   <h2>Kenntnisnachweis</h2>
@@ -667,10 +667,6 @@
       <div class="feld">
         <label for="mitgliedsnummerVerband">Mitgliedsnummer Verband <span class="pflicht">*</span></label>
         <input id="mitgliedsnummerVerband" type="text">
-      </div>
-      <div class="feld">
-        <label for="dachverbandGueltigBis">Gültig bis <span class="pflicht">*</span></label>
-        <input id="dachverbandGueltigBis" type="date">
       </div>
       <div class="feld">
         <label for="dachverbandNachweis">Nachweis <span class="pflicht">*</span></label>
@@ -863,8 +859,8 @@
 <div id="nachreichBereich" class="hidden">
   <div class="app-kopf">
     <div class="app-kopf-text">
-      <h1>Unterlagen hochladen</h1>
-      <p id="nachreichText">Bitte lade die angeforderten Unterlagen hoch.</p>
+      <h1>Unterlagen nachreichen</h1>
+      <p id="nachreichText">Bitte reiche die angeforderten Unterlagen nach.</p>
       <div class="hinweis">Erlaubt sind PDF und Fotos bis 15 MB.</div>
     </div>
   </div>
@@ -935,9 +931,8 @@
   // Im Abgleich: Nachweise, die schon gültig vorliegen, müssen nicht neu
   // hochgeladen werden, solange die zugehörigen Angaben unverändert sind.
   const NACHWEIS_FELD = {
-    euNachweis: { art: 'eu', feld: 'eID', wert: st => st.eID },
     knNachweis: { art: 'kn', feld: 'knGueltigBis', wert: st => st.bis },
-    dachverbandNachweis: { art: 'dachverband', feld: 'dachverbandGueltigBis', wert: st => st.bis },
+    dachverbandNachweis: { art: 'dachverband', feld: '', wert: () => '' },
     schuelerAzubiNachweis: { art: 'schueler', feld: '', wert: () => '' }
   };
   function nachweisLiegtVor(id) {
@@ -947,6 +942,22 @@
     if (!st || !st.ok) return false;
     return !n.feld || ($(n.feld) && $(n.feld).value.trim() === n.wert(st));
   }
+  // Dachverband und Versicherung laufen immer bis 31.12.: kein Datum abfragen.
+  function jahresende() {
+    return new Date().getFullYear() + '-12-31';
+  }
+  function dachverbandBis() {
+    if ($('dachverbandVorhanden').value !== 'Ja') return '';
+    // Liegt schon ein gültiger Nachweis vor, bleibt sein Datum stehen.
+    if (!$('dachverbandNachweis').files.length && nachweisLiegtVor('dachverbandNachweis')) return config.nachweise.dachverband.bis;
+    return jahresende();
+  }
+
+  const EID_HINWEIS = 'Du findest deine Nummer nach dem Anmelden auf ' +
+    '<a href="https://uas-registration.lba-openuav.de/" target="_blank" rel="noopener">uas-registration.lba-openuav.de</a>.';
+  const EID_BEANTRAGEN = 'Du hast noch keine? Dann beantrage sie bitte hier: ' +
+    '<a href="https://uas-registration.lba-openuav.de/#/registration/uasOperator" target="_blank" rel="noopener">Registrierung beim Luftfahrt-Bundesamt (LBA)</a>.';
+
   function deDatum(iso) {
     const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
     return m ? m[3] + '.' + m[2] + '.' + m[1] : '';
@@ -1089,12 +1100,9 @@
   function aktualisiereEu() {
     const ja = $('euRegistrierung').value === 'Ja';
     show('euDetails', ja);
+    show('euFehltHinweis', $('euRegistrierung').value === 'Nein');
     setRequired('eID', ja);
-    setRequired('euNachweis', ja);
-    if (!ja) {
-      $('eID').value = '';
-      $('euNachweis').value = '';
-    }
+    if (!ja) $('eID').value = '';
   }
 
   function aktualisiereKn() {
@@ -1132,13 +1140,11 @@
     show('dmfvNeuBereich', neu);
     setRequired('dachverband', bestehend);
     setRequired('mitgliedsnummerVerband', bestehend);
-    setRequired('dachverbandGueltigBis', bestehend);
     setRequired('dachverbandNachweis', bestehend);
 
     if (neu) {
       $('dachverband').value = '';
       $('mitgliedsnummerVerband').value = '';
-      $('dachverbandGueltigBis').value = '';
       $('dachverbandNachweis').value = '';
       $('versicherungUeberVerein').value = '';
       $('dmfvTarif').value = '';
@@ -1162,7 +1168,7 @@
 
     if (entscheidungSichtbar) {
       $('dmfvEntscheidungLabel').innerHTML = bestehendDmfv
-        ? 'Ab dem nächstmöglichen Zeitpunkt die Mitgliedschaft beim DMFV über den FMSG Aschheim abschließen? <span class="pflicht">*</span>'
+        ? 'Du bist bisher einzeln oder über einen anderen Verein beim DMFV versichert. Möchtest du ab dem nächstmöglichen Zeitpunkt über den FMSG Aschheim beim DMFV versichert sein? <span class="pflicht">*</span>'
         : 'DMFV-Mitgliedschaft über den FMSG Aschheim abschließen? <span class="pflicht">*</span>';
     } else {
       $('versicherungUeberVerein').value = '';
@@ -1631,7 +1637,6 @@
 
     const papier = config.modus === 'papier';
     const dateien = await Promise.all([
-      fileZuPayload($('euNachweis').files[0]),
       fileZuPayload($('knNachweis').files[0]),
       fileZuPayload($('dachverbandNachweis').files[0]),
       fileZuPayload($('schuelerAzubiNachweis').files[0]),
@@ -1642,7 +1647,7 @@
       clientToken: clientToken,
       linkToken: LINK_TOKEN,
       papierToken: PAPIER_TOKEN,
-      papierScan: dateien[4],
+      papierScan: dateien[3],
       vorname: $('vorname').value.trim(),
       nachname: $('nachname').value.trim(),
       geburtsdatum: $('geburtsdatum').value,
@@ -1661,20 +1666,19 @@
       vertreterTelefon: $('vertreterTelefon').value.trim(),
       euRegistrierung: $('euRegistrierung').value,
       eID: $('eID').value.trim(),
-      euNachweis: dateien[0],
       kenntnisnachweis: $('kenntnisnachweis').value,
       knGueltigBis: $('knGueltigBis').value,
-      knNachweis: dateien[1],
+      knNachweis: dateien[0],
       dachverbandVorhanden: vorhanden,
       dachverband: dachverband,
       versicherungUeberVerein: versicherungUeberVerein,
       dmfvTarif: $('dmfvTarif').value,
       mitgliedsnummerVerband: $('mitgliedsnummerVerband').value.trim(),
-      dachverbandGueltigBis: $('dachverbandGueltigBis').value,
-      dachverbandNachweis: dateien[2],
+      dachverbandGueltigBis: dachverbandBis(),
+      dachverbandNachweis: dateien[1],
       dmfvAeroVersichert: dachverband === 'DMFV' ? 'Ja' : '',
-      dmfvJugendNachweisVorhanden: !!dateien[3],
-      schuelerAzubiNachweis: dateien[3],
+      dmfvJugendNachweisVorhanden: !!dateien[2],
+      schuelerAzubiNachweis: dateien[2],
       flugvoraussetzungenBestaetigt: $('flugvoraussetzungenBestaetigt').checked,
       dokumentBestaetigungen: dokumentBestaetigungen(),
       kontoinhaber: $('kontoinhaber').value.trim(),
@@ -1745,7 +1749,9 @@
   $('dmfvTarif').addEventListener('change', aktualisiereKosten);
   $('mitgliedAb').addEventListener('change', aktualisiereKosten);
   $('bankGeaendert').addEventListener('change', sepaAnzeigen);
-  ['eID', 'knGueltigBis', 'dachverbandGueltigBis'].forEach(id => $(id).addEventListener('input', pruefeNachweisPflicht));
+  $('knGueltigBis').addEventListener('input', pruefeNachweisPflicht);
+  $('eidHinweis').innerHTML = EID_HINWEIS;
+  $('eidBeantragenHinweis').innerHTML = EID_BEANTRAGEN;
   $('schuelerAzubiNachweis').addEventListener('change', aktualisiereKosten);
 
 
@@ -1842,7 +1848,6 @@
         setzeWert('dachverband', p.dachverband);
         aktualisiereDmfv();
         setzeWert('mitgliedsnummerVerband', p.mitgliedsnummerVerband);
-        setzeWert('dachverbandGueltigBis', p.dachverbandGueltigBis);
       }
       show('kostenBereich', false);
       pruefeNachweisPflicht();
@@ -1851,7 +1856,7 @@
   }
 
   function baueNachreichen() {
-    $('nachreichText').textContent = 'Hallo ' + (config.name || '') + ', bitte lade die folgenden Unterlagen hoch. Du kannst auch nur einen Teil hochladen.';
+    $('nachreichText').textContent = 'Hallo ' + (config.name || '') + ', bitte reiche die folgenden Angaben und Unterlagen nach. Du kannst auch nur einen Teil schicken.';
     const ziel = $('nachreichListe');
     ziel.innerHTML = '';
     (config.nachreichArten || []).forEach((a, i) => {
@@ -1860,9 +1865,10 @@
       box.style.marginBottom = '14px';
       box.innerHTML =
         '<h2 style="margin-top:0">' + escapeHtml(a.titel) + '</h2>' +
-        '<div class="feld"><label>Datei</label><input type="file" id="nr_datei_' + i + '" accept="image/*,.pdf,application/pdf"></div>' +
+        (a.ohneDatei ? '' : '<div class="feld"><label>Datei</label><input type="file" id="nr_datei_' + i + '" accept="image/*,.pdf,application/pdf"></div>') +
         (a.datum ? '<div class="feld"><label>Gültig bis</label><input type="date" id="nr_datum_' + i + '"></div>' : '') +
-        (a.nummer ? '<div class="feld"><label>' + (a.art === 'EU-Registrierung' ? 'eID' : 'Mitgliedsnummer') + '</label><input type="text" id="nr_nummer_' + i + '"></div>' : '');
+        (a.nummer ? '<div class="feld"><label>' + (a.ohneDatei ? 'E-ID (Nummer)' : 'Mitgliedsnummer') + '</label><input type="text" id="nr_nummer_' + i + '">' +
+          (a.ohneDatei ? '<div class="hinweis">' + EID_HINWEIS + '<br>' + EID_BEANTRAGEN + '</div>' : '') + '</div>' : '');
       ziel.appendChild(box);
     });
   }
@@ -1878,18 +1884,19 @@
       const uploads = [];
       for (let i = 0; i < (config.nachreichArten || []).length; i++) {
         const a = config.nachreichArten[i];
-        const f = $('nr_datei_' + i).files[0];
-        if (!f) continue;
-        const datum = $('nr_datum_' + i) ? $('nr_datum_' + i).value : '';
+        const nummer = $('nr_nummer_' + i) ? $('nr_nummer_' + i).value.trim() : '';
+        const f = a.ohneDatei ? null : $('nr_datei_' + i).files[0];
+        if (a.ohneDatei ? !nummer : !f) continue;
+        const datum = a.jahr ? jahresende() : ($('nr_datum_' + i) ? $('nr_datum_' + i).value : '');
         if (a.datum && !datum) throw new Error('Bitte bei „' + a.titel + '“ angeben, bis wann der Nachweis gültig ist.');
         uploads.push({
           art: a.art,
-          datei: await fileZuPayload(f),
+          datei: f ? await fileZuPayload(f) : null,
           gueltigBis: datum,
-          nummer: $('nr_nummer_' + i) ? $('nr_nummer_' + i).value.trim() : ''
+          nummer: nummer
         });
       }
-      if (!uploads.length) throw new Error('Bitte mindestens eine Datei auswählen.');
+      if (!uploads.length) throw new Error('Bitte mindestens eine Angabe ergänzen oder eine Datei auswählen.');
       server('formularAbsenden', [{ clientToken: clientToken, linkToken: LINK_TOKEN, uploads: uploads }], res => {
           setLoading(false);
           knopf.textContent = 'Gesendet';
