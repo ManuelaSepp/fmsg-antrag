@@ -644,7 +644,8 @@
   </div>
 
   <h2>Dachverband</h2>
-  <div class="grid">
+  <div id="ueberVereinHinweis" class="info hidden"></div>
+  <div class="grid" id="dachverbandFrageBereich">
     <div class="feld">
       <label for="dachverbandVorhanden">Bereits Mitglied in einem Dachverband? <span class="pflicht">*</span></label>
       <select id="dachverbandVorhanden" required>
@@ -668,7 +669,7 @@
         <label for="mitgliedsnummerVerband">Mitgliedsnummer Verband <span class="pflicht">*</span></label>
         <input id="mitgliedsnummerVerband" type="text">
       </div>
-      <div class="feld">
+      <div class="feld" id="dachverbandNachweisFeld">
         <label for="dachverbandNachweis">Nachweis <span class="pflicht">*</span></label>
         <input id="dachverbandNachweis" type="file" accept="image/*,.pdf,application/pdf">
 <div class="iban-status ok hidden nachweis-ok" id="dachverbandNachweisOk"></div>
@@ -694,7 +695,7 @@
           <option value="Ja">Ja</option>
           <option value="Nein">Nein</option>
         </select>
-        <div id="dmfvMitgliedskarteHinweis" class="hinweis hidden">Bitte ein Bild der Mitgliedskarte mit Ablaufdatum anhängen.</div>
+        <div id="dmfvMitgliedskarteHinweis" class="hinweis hidden">Bitte oben bei „Nachweis“ ein Bild deiner Mitgliedskarte hochladen.</div>
         <div id="dmfvSelbstAnmeldenHinweis" class="hinweis hidden">Wenn du dich für einen anderen Dachverband entscheidest, musst du dich dort selbst anmelden und uns die Mitgliedschaft anschließend nachweisen.</div>
       </div>
     </div>
@@ -938,6 +939,7 @@
   function nachweisLiegtVor(id) {
     const n = NACHWEIS_FELD[id];
     if (!n || config.modus !== 'abgleich' || !config.nachweise) return false;
+    if (n.art === 'dachverband' && verbandsnummerBekannt()) return true;
     const st = config.nachweise[n.art];
     if (!st || !st.ok) return false;
     return !n.feld || ($(n.feld) && $(n.feld).value.trim() === n.wert(st));
@@ -946,11 +948,18 @@
   function jahresende() {
     return new Date().getFullYear() + '-12-31';
   }
+  // Ohne neuen Nachweis bleibt das bisherige Datum stehen.
   function dachverbandBis() {
-    if ($('dachverbandVorhanden').value !== 'Ja') return '';
-    // Liegt schon ein gültiger Nachweis vor, bleibt sein Datum stehen.
-    if (!$('dachverbandNachweis').files.length && nachweisLiegtVor('dachverbandNachweis')) return config.nachweise.dachverband.bis;
-    return jahresende();
+    return $('dachverbandVorhanden').value === 'Ja' && $('dachverbandNachweis').files.length ? jahresende() : '';
+  }
+  // Abgleich: Nummer beim Verband schon hinterlegt und unverändert → keinen Nachweis abfragen.
+  function verbandsnummerBekannt() {
+    const st = config.modus === 'abgleich' && config.nachweise && config.nachweise.dachverband;
+    return !!(st && st.nummer) && $('mitgliedsnummerVerband').value.trim() === st.nummer &&
+      (!st.verband || $('dachverband').value === st.verband);
+  }
+  function ueberVereinVersichert() {
+    return config.modus === 'abgleich' && !!config.prefill && config.prefill.versicherungUeberVerein === 'Ja';
   }
 
   const EID_HINWEIS = 'Du findest deine Nummer nach dem Anmelden auf ' +
@@ -986,6 +995,14 @@
   }
   function pruefeNachweisPflicht() {
     Object.keys(NACHWEIS_FELD).forEach(id => setRequired(id, $(id).dataset.pflicht === '1'));
+    zeigeDachverbandNachweis();
+  }
+  function zeigeDachverbandNachweis() {
+    const bekannt = verbandsnummerBekannt();
+    show('dachverbandNachweisFeld', !bekannt);
+    if (bekannt) $('dachverbandNachweis').value = '';
+    show('dmfvMitgliedskarteHinweis', !bekannt && $('dachverbandVorhanden').value === 'Ja' &&
+      $('dachverband').value === 'DMFV' && $('versicherungUeberVerein').value === 'Nein');
   }
 
   function sepaAnzeigen() {
@@ -1176,7 +1193,6 @@
     }
 
     const entscheidung = $('versicherungUeberVerein').value;
-    show('dmfvMitgliedskarteHinweis', bestehendDmfv && entscheidung === 'Nein');
     show('dmfvSelbstAnmeldenHinweis', neuOhneDachverband && entscheidung === 'Nein');
 
     const tarifAktiv = entscheidungSichtbar && entscheidung === 'Ja';
@@ -1184,6 +1200,7 @@
     setRequired('dmfvTarif', tarifAktiv);
     if (!tarifAktiv) $('dmfvTarif').value = '';
 
+    pruefeNachweisPflicht();
     aktualisiereKosten();
   }
 
@@ -1750,7 +1767,7 @@
   $('dmfvTarif').addEventListener('change', aktualisiereKosten);
   $('mitgliedAb').addEventListener('change', aktualisiereKosten);
   $('bankGeaendert').addEventListener('change', sepaAnzeigen);
-  $('knGueltigBis').addEventListener('input', pruefeNachweisPflicht);
+  ['knGueltigBis', 'mitgliedsnummerVerband'].forEach(id => $(id).addEventListener('input', pruefeNachweisPflicht));
   $('eidHinweis').innerHTML = EID_HINWEIS;
   $('eidBeantragenHinweis').innerHTML = EID_BEANTRAGEN;
   $('schuelerAzubiNachweis').addEventListener('change', aktualisiereKosten);
@@ -1837,13 +1854,14 @@
       if (p.eID) { $('euRegistrierung').value = 'Ja'; aktualisiereEu(); setzeWert('eID', p.eID); }
       if (p.knGueltigBis) { $('kenntnisnachweis').value = 'Ja'; aktualisiereKn(); setzeWert('knGueltigBis', p.knGueltigBis); }
 
-      if (p.versicherungUeberVerein === 'Ja') {
-        $('dachverbandVorhanden').value = 'Nein';
-        aktualisiereDachverband();
-        $('versicherungUeberVerein').value = 'Ja';
-        aktualisiereDmfv();
-        setzeWert('dmfvTarif', p.dmfvTarif);
-      } else if (p.dachverband) {
+      if (ueberVereinVersichert()) {
+        // Nichts abfragen: Tarif und Nummer stehen im Blatt und bleiben unverändert.
+        $('ueberVereinHinweis').innerHTML = '<strong>Du bist über den FMSG Aschheim beim ' + escapeHtml(p.dachverband || 'DMFV') + ' versichert.</strong>' +
+          '<div style="margin-top:6px;">' + (p.dmfvTarif ? 'Dein Tarif: ' + escapeHtml(p.dmfvTarif) + '. ' : '') +
+          'Hier musst du nichts angeben. Wenn du etwas ändern möchtest, melde dich bitte bei uns.</div>';
+        show('ueberVereinHinweis', true);
+        show('dachverbandFrageBereich', false);
+      } else if (p.dachverband || p.mitgliedsnummerVerband) {
         $('dachverbandVorhanden').value = 'Ja';
         aktualisiereDachverband();
         setzeWert('dachverband', p.dachverband);
