@@ -965,8 +965,9 @@
     /* Daten: thematische Kacheln, links blau (Person, Mitgliedschaft, Bemerkung),
        rechts grün (Verband, Bank, Verlauf). Feldbreite in Sechsteln der Kachel. */
     const kurz = { 'Hausnummer': 'Nr.', 'Über Verein versichert': 'Über Verein vers.', 'Kenntnisnachweis gültig bis': 'Kenntnisnachw. bis',
-      'Verbands-Mitgliedsnr.': 'Verbands-Nr.', 'Versicherung gültig bis': 'Versich. gültig bis', 'Fliegt nicht': 'Aktiv/Passiv' };
-    const benutzt = new Set();
+      'Verbands-Mitgliedsnr.': 'Verbands-Nr.', 'Fliegt nicht': 'Aktiv/Passiv' };
+    /* „Versicherung gültig bis“ setzt die App selbst (31.12.), daher nicht anzeigen. */
+    const benutzt = new Set(['Versicherung gültig bis']);
     const feld = (k, breite) => {
       if (r.editierbar.indexOf(k) === -1) return '';
       benutzt.add(k);
@@ -1014,7 +1015,7 @@
     };
     const verband = kachel(1, 'Verband & Versicherung',
       feld('Dachverband', 2) + feld('DMFV-Tarif', 4) + feld('Über Verein versichert', 3) + feld('Verbands-Mitgliedsnr.', 3) + feld('eID', 3) +
-      feld('DMFV gekündigt am', 3) + feld('Versicherung gültig bis', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3) +
+      feld('DMFV gekündigt am', 3) + feld('Kenntnisnachweis gültig bis', 3) + feld('Schülernachweis vom', 3) +
       feld('Familie mit Nr.', 3) + familieBox());
     const bank = kachel(2, 'Bank / SEPA',
       feld('Kontoinhaber', 6) + feld('IBAN', 4) + feld('BIC', 2) + feld('Bank', 2) + feld('Mandatsreferenz', 2) + feld('Mandatsdatum', 2));
