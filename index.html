@@ -1912,7 +1912,8 @@
         // Nichts abfragen: Tarif und Nummer stehen im Blatt und bleiben unverändert.
         $('ueberVereinHinweis').innerHTML = '<strong>Du bist über den FMSG Aschheim beim ' + escapeHtml(p.dachverband || 'DMFV') + ' versichert.</strong>' +
           '<div style="margin-top:6px;">' + (p.dmfvTarif ? 'Dein Tarif: ' + escapeHtml(p.dmfvTarif) + '. ' : '') +
-          'Hier musst du nichts angeben.</div>';
+          'Hier musst du nichts angeben.</div>' +
+          (p.dmfvFamilie ? '<div style="margin-top:6px;">✓ Du gehörst zu einer DMFV-Familienmitgliedschaft.</div>' : '');
         show('ueberVereinHinweis', true);
         show('dachverbandFrageBereich', false);
       } else if (p.dachverband || p.mitgliedsnummerVerband) {
